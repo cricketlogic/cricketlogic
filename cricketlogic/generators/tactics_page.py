@@ -1,32 +1,49 @@
 from utils import gpt4_generate, generate_metadata, save_content
 from datetime import datetime
 
-def generate_tactics_page(session):
-    # Fetch some recent matches for context
-    recent_matches = session.query(Match).order_by(Match.dates.desc()).limit(5).all()
+def generate_tactics_page(session, match_id):
+    match = session.query(Match).get(match_id)
+    if not match:
+        print(f"Match with ID {match_id} not found")
+        return
 
-    prompt = f"""Generate a comprehensive guide to cricket tactics and strategies. Include:
-
-    1. Batting strategies for different formats (Test, ODI, T20)
-    2. Bowling tactics and variations
-    3. Field placement strategies
-    4. Captain's role in strategy
-    5. How to read and exploit pitch conditions
-    6. Mental tactics and psychological aspects of the game
-    7. Innovative strategies in modern cricket
-    8. Data analytics in cricket strategy
-    9. Adaptation of tactics for different player types (e.g., aggressive batsmen, swing bowlers)
-    10. Historical evolution of cricket tactics
-
-    Use specific examples from famous matches or players to illustrate these tactics. You can reference these recent matches for context:
-    {', '.join([f"{match.teams[0]} vs {match.teams[1]} ({match.dates})" for match in recent_matches])}
-
-    The content should be educational and engaging for both new fans and experienced cricket enthusiasts, providing deep insights into the strategic aspects of the game."""
-
-    content = gpt4_generate(prompt)
-
-    metadata = generate_metadata("Cricket Tactics and Strategies: A Comprehensive Guide", content)
+    # Fetch match details
+    innings = session.query(Inning).filter(Inning.match_id == match_id).all()
     
-    save_content("tactics", metadata, content)
+    # Fetch player performances
+    top_performers = session.query(
+        Player.name,
+        func.sum(Inning.runs_scored).label('runs'),
+        func.sum(Inning.wickets_taken).label('wickets')
+    ).join(Inning).filter(Inning.match_id == match_id).group_by(Player.id).order_by(
+        (func.sum(Inning.runs_scored) + func.sum(Inning.wickets_taken) * 20).desc()
+    ).limit(5).all()
+
+    # Generate content using GPT-4 with the fetched data
+    content = gpt4_generate(f"""Generate a detailed tactics analysis for the {match.format} match between {match.team1} and {match.team2} on {match.date}. Use the following information:
+
+    Match Result: {match.result}
+    Innings Details:
+    {', '.join([f"{inning.team}: {inning.runs}/{inning.wickets} ({inning.overs} overs)" for inning in innings])}
+
+    Top Performers:
+    {', '.join([f"{player.name}: {player.runs} runs, {player.wickets} wickets" for player in top_performers])}
+
+    Provide insights on:
+    1. Key tactical decisions made by both teams (e.g., batting order, bowling changes)
+    2. Field placements and their effectiveness
+    3. How the teams adapted their strategies throughout the match
+    4. Use of specific players in crucial moments
+    5. Impact of the pitch and weather conditions on tactics
+    6. Comparison of tactics used by both teams
+    7. Any innovative or unexpected tactical moves
+    8. How the winning team's tactics contributed to their victory
+    9. Lessons that can be learned from this match for future tactical approaches
+
+    The analysis should be detailed, insightful, and appealing to both casual fans and serious cricket tacticians.""")
+
+    metadata = generate_metadata("Tactical Analysis: {match.team1} vs {match.team2} - {match.date}", content)
+    
+    save_content("tactics_analysis_{match_id}", metadata, content)
 
     return metadata['slug']

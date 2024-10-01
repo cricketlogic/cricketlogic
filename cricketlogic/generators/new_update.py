@@ -1,5 +1,5 @@
 from sqlalchemy import func
-from models import Match, Player, Team, Tournament
+from models import Match, Player, Team, Tournament, Inning
 from utils import gpt4_generate, generate_metadata, save_content
 from datetime import datetime, timedelta
 

@@ -3,15 +3,19 @@ from models import Player, Match, Inning
 from utils import gpt4_generate, generate_metadata, save_content
 from datetime import datetime, timedelta
 
-def generate_fantasy_tips(session, date=None):
-    if date is None:
-        date = datetime.now().date()
+def generate_fantasy_tips(session, date):
+    # Fetch upcoming matches within the next 7 days
+    upcoming_matches = session.query(Match).filter(
+        Match.date > date,
+        Match.date <= date + timedelta(days=7)
+    ).all()
 
-    # Fetch upcoming matches
-    upcoming_matches = session.query(Match).filter(Match.dates >= date, Match.dates < date + timedelta(days=7)).all()
-
-    # Fetch in-form players
-    in_form_players = session.query(Player, func.sum(Inning.runs_scored).label('runs'), func.sum(Inning.wickets_taken).label('wickets')).join(Inning).join(Match).filter(Match.dates >= date - timedelta(days=30), Match.dates < date).group_by(Player.id).order_by((func.sum(Inning.runs_scored) + func.sum(Inning.wickets_taken) * 20).desc()).limit(10).all()
+    # Fetch in-form players based on recent performances
+    in_form_players = session.query(Player, func.sum(Inning.runs_scored).label('runs'), func.sum(Inning.wickets_taken).label('wickets')
+    ).join(Inning).join(Match).filter(
+        Match.date >= date - timedelta(days=30),
+        Match.date < date
+    ).group_by(Player.id).order_by((func.sum(Inning.runs_scored) + func.sum(Inning.wickets_taken) * 20).desc()).limit(20).all()
 
     prompt = f"""Generate fantasy cricket tips for the upcoming week starting from {date}. Use the following information:
 

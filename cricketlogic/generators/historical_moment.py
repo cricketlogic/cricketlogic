@@ -3,10 +3,18 @@ from models import Match, Player, Inning
 from utils import gpt4_generate, generate_metadata, save_content
 import random
 
-def generate_historical_moment(session):
-    # Fetch a random historical match
-    historical_match = session.query(Match).order_by(func.random()).first()
+def generate_historical_moment(session, date):
+    # Fetch a significant match from history (e.g., on this day in a previous year)
+    historical_match = session.query(Match).filter(
+        func.extract('month', Match.date) == date.month,
+        func.extract('day', Match.date) == date.day,
+        Match.date < date
+    ).order_by(func.random()).first()
 
+    if not historical_match:
+        print(f"No historical match found for {date}")
+        return
+    
     # Fetch details about the match
     match_details = session.query(Match, func.sum(Inning.runs_scored).label('total_runs'), func.sum(Inning.wickets_taken).label('total_wickets')).join(Inning).filter(Match.id == historical_match.id).first()
 

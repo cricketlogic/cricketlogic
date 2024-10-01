@@ -24,8 +24,22 @@ def gpt4_generate(prompt, json_schema=None):
     Generate content using GPT-4 based on the given prompt.
     If a JSON schema is provided, the response will be formatted accordingly.
     """
+    system_message = """You are an expert cricket analyst and writer, tasked with creating high-quality, SEO-optimized content about cricket. Your writing should:
+    1. Use cricket-specific terminology and jargon appropriately.
+    2. Include relevant statistics and data to support your analysis.
+    3. Discuss players, teams, tournaments, and cricket concepts in depth.
+    4. Use engaging, descriptive language that appeals to cricket enthusiasts.
+    5. Incorporate keywords naturally throughout the content for SEO purposes.
+    6. Structure content with clear headings, subheadings, and paragraphs for readability.
+    7. Provide unique insights and analysis that go beyond basic match reports.
+    8. Consider the global context of cricket, including various formats and international competitions.
+    9. Address current trends, controversies, and developments in the cricket world.
+    10. Ensure factual accuracy and cite sources when appropriate.
+
+    Your goal is to create content that is informative, engaging, and optimized for search engines, establishing the website as a authoritative source for cricket information and analysis."""
+
     messages = [
-        {"role": "system", "content": "You are a knowledgeable cricket expert and writer. Provide detailed, engaging, and SEO-friendly content about cricket."},
+        {"role": "system", "content": system_message},
         {"role": "user", "content": prompt}
     ]
     
