@@ -1,0 +1,16 @@
+[tool.poetry]
+name = "cricketlogic"
+version = "0.1.0"
+description = ""
+authors = ["Dipankar Sarkar <me@dipankar.name>"]
+readme = "README.md"
+
+[tool.poetry.dependencies]
+python = "^3.11"
+pyyaml = "^6.0.2"
+sqlalchemy = "^2.0.35"
+
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
