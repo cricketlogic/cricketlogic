@@ -102,6 +102,34 @@ innings:
         for delivery in deliveries:
             print(f"  Batsman: {delivery[0]}, Bowler: {delivery[1]}, Runs: {delivery[2]}")
         
+        # Demonstrate views functionality
+        print("\nDemonstrating views functionality:")
+        
+        # List available views
+        views = db.list_views()
+        print(f"\nAvailable views: {views}")
+        
+        # Query a predefined view
+        print("\nQuerying batting_performance view:")
+        batting_stats = db.query("SELECT batsman, team, runs_scored, balls_faced, strike_rate FROM batting_performance")
+        for stat in batting_stats:
+            print(f"  {stat[0]} ({stat[1]}): {stat[2]} runs from {stat[3]} balls (SR: {stat[4]:.2f})")
+        
+        # Create a custom view
+        print("\nCreating custom view for top batsmen...")
+        db.create_custom_view("top_batsmen", "SELECT batsman, team, runs_scored FROM batting_performance WHERE runs_scored > 0 ORDER BY runs_scored DESC")
+        
+        # Query the custom view
+        print("\nQuerying custom view:")
+        top_batsmen = db.query("SELECT * FROM top_batsmen")
+        for batsman in top_batsmen:
+            print(f"  {batsman[0]} ({batsman[1]}): {batsman[2]} runs")
+        
+        # Get view definition
+        print("\nGetting view definition:")
+        definition = db.get_view_definition("batting_performance")
+        print(f"  batting_performance view definition: {definition[:100]}...")
+        
         # Close the database
         db.close()
         

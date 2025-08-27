@@ -1,7 +1,7 @@
 import duckdb
 import yaml
 import os
-from typing import Optional, List
+from typing import Optional, List, Dict
 from pathlib import Path
 
 
@@ -13,6 +13,7 @@ class CricketDB:
         self.db_path = db_path
         self.conn = duckdb.connect(db_path)
         self._initialize_schema()
+        self._create_predefined_views()
     
     def _initialize_schema(self):
         """Create the necessary tables for the cricket data warehouse."""
@@ -95,6 +96,171 @@ class CricketDB:
                 country VARCHAR
             )
         """)
+    
+    def _create_predefined_views(self):
+        """Create predefined views for common cricket analytics."""
+        # Batting performance view
+        self.conn.execute("""
+            CREATE OR REPLACE VIEW batting_performance AS
+            SELECT 
+                d.batsman,
+                i.team,
+                m.match_type,
+                COUNT(*) as balls_faced,
+                SUM(d.runs_batsman) as runs_scored,
+                SUM(CASE WHEN d.wicket IS NOT NULL AND d.wicket->>'kind' != 'run out' THEN 1 ELSE 0 END) as dismissals,
+                SUM(CASE WHEN d.runs_total = 4 THEN 1 ELSE 0 END) as fours,
+                SUM(CASE WHEN d.runs_total = 6 THEN 1 ELSE 0 END) as sixes,
+                CASE 
+                    WHEN SUM(CASE WHEN d.wicket IS NOT NULL AND d.wicket->>'kind' != 'run out' THEN 1 ELSE 0 END) = 0 
+                    THEN SUM(d.runs_batsman)
+                    ELSE SUM(d.runs_batsman) / SUM(CASE WHEN d.wicket IS NOT NULL AND d.wicket->>'kind' != 'run out' THEN 1 ELSE 0 END)
+                END as batting_average,
+                CASE 
+                    WHEN COUNT(*) > 0 
+                    THEN (SUM(d.runs_batsman) * 100.0) / COUNT(*)
+                    ELSE 0
+                END as strike_rate
+            FROM deliveries d
+            JOIN innings i ON d.inning_id = i.inning_id
+            JOIN matches m ON i.match_id = m.match_id
+            WHERE d.batsman IS NOT NULL
+            GROUP BY d.batsman, i.team, m.match_type
+        """)
+        
+        # Bowling performance view
+        self.conn.execute("""
+            CREATE OR REPLACE VIEW bowling_performance AS
+            SELECT 
+                d.bowler,
+                i.team,
+                m.match_type,
+                COUNT(DISTINCT i.inning_id) as innings_bowled,
+                COUNT(*) as balls_bowled,
+                SUM(d.runs_total) as runs_conceded,
+                SUM(CASE WHEN d.wicket IS NOT NULL AND d.wicket->>'kind' IN ('bowled', 'caught', 'lbw', 'stumped', 'hit wicket') THEN 1 ELSE 0 END) as wickets_taken,
+                CASE 
+                    WHEN SUM(CASE WHEN d.wicket IS NOT NULL AND d.wicket->>'kind' IN ('bowled', 'caught', 'lbw', 'stumped', 'hit wicket') THEN 1 ELSE 0 END) > 0 
+                    THEN (SUM(d.runs_total) * 1.0) / SUM(CASE WHEN d.wicket IS NOT NULL AND d.wicket->>'kind' IN ('bowled', 'caught', 'lbw', 'stumped', 'hit wicket') THEN 1 ELSE 0 END)
+                    ELSE SUM(d.runs_total) * 1.0
+                END as bowling_average,
+                CASE 
+                    WHEN COUNT(*) > 0 
+                    THEN (SUM(d.runs_total) * 6.0) / COUNT(*)
+                    ELSE 0
+                END as economy_rate,
+                CASE 
+                    WHEN SUM(CASE WHEN d.wicket IS NOT NULL AND d.wicket->>'kind' IN ('bowled', 'caught', 'lbw', 'stumped', 'hit wicket') THEN 1 ELSE 0 END) > 0 
+                    THEN (COUNT(*) * 1.0) / SUM(CASE WHEN d.wicket IS NOT NULL AND d.wicket->>'kind' IN ('bowled', 'caught', 'lbw', 'stumped', 'hit wicket') THEN 1 ELSE 0 END)
+                    ELSE COUNT(*) * 1.0
+                END as bowling_strike_rate
+            FROM deliveries d
+            JOIN innings i ON d.inning_id = i.inning_id
+            JOIN matches m ON i.match_id = m.match_id
+            WHERE d.bowler IS NOT NULL
+            GROUP BY d.bowler, i.team, m.match_type
+        """)
+        
+        # Partnership view
+        self.conn.execute("""
+            CREATE OR REPLACE VIEW partnerships AS
+            SELECT 
+                i.team,
+                d1.batsman as batsman1,
+                d1.non_striker as batsman2,
+                m.match_type,
+                SUM(d1.runs_total) as partnership_runs,
+                COUNT(*) as balls_faced,
+                SUM(CASE WHEN d1.wicket IS NOT NULL THEN 1 ELSE 0 END) as partnership_wickets
+            FROM deliveries d1
+            JOIN innings i ON d1.inning_id = i.inning_id
+            JOIN matches m ON i.match_id = m.match_id
+            WHERE d1.batsman IS NOT NULL AND d1.non_striker IS NOT NULL
+            GROUP BY i.team, d1.batsman, d1.non_striker, m.match_type
+        """)
+        
+        # Match summary view
+        self.conn.execute("""
+            CREATE OR REPLACE VIEW match_summary AS
+            SELECT 
+                m.match_id,
+                m.match_type,
+                m.venue,
+                m.city,
+                m.dates[1] as match_date,
+                m.teams[1] as team1,
+                m.teams[2] as team2,
+                m.toss_winner,
+                m.toss_decision,
+                m.outcome as match_outcome
+            FROM matches m
+        """)
+        
+        # Fantasy points view (basic fantasy cricket scoring)
+        self.conn.execute("""
+            CREATE OR REPLACE VIEW fantasy_points AS
+            SELECT 
+                d.batsman as player,
+                i.team,
+                m.match_type,
+                SUM(d.runs_batsman) as batting_points,
+                SUM(CASE WHEN d.runs_total = 4 THEN 1 ELSE 0 END) as four_points,
+                SUM(CASE WHEN d.runs_total = 6 THEN 2 ELSE 0 END) as six_points,
+                CASE 
+                    WHEN SUM(d.runs_batsman) >= 30 AND SUM(d.runs_batsman) < 50 THEN 4
+                    WHEN SUM(d.runs_batsman) >= 50 AND SUM(d.runs_batsman) < 100 THEN 8
+                    WHEN SUM(d.runs_batsman) >= 100 THEN 16
+                    ELSE 0
+                END as milestone_bonus,
+                SUM(CASE WHEN d.wicket IS NOT NULL AND d.wicket->>'kind' != 'run out' THEN -2 ELSE 0 END) as dismissal_penalty,
+                SUM(d.runs_batsman) + 
+                SUM(CASE WHEN d.runs_total = 4 THEN 1 ELSE 0 END) + 
+                SUM(CASE WHEN d.runs_total = 6 THEN 2 ELSE 0 END) + 
+                CASE 
+                    WHEN SUM(d.runs_batsman) >= 30 AND SUM(d.runs_batsman) < 50 THEN 4
+                    WHEN SUM(d.runs_batsman) >= 50 AND SUM(d.runs_batsman) < 100 THEN 8
+                    WHEN SUM(d.runs_batsman) >= 100 THEN 16
+                    ELSE 0
+                END + 
+                SUM(CASE WHEN d.wicket IS NOT NULL AND d.wicket->>'kind' != 'run out' THEN -2 ELSE 0 END) as total_fantasy_points
+            FROM deliveries d
+            JOIN innings i ON d.inning_id = i.inning_id
+            JOIN matches m ON i.match_id = m.match_id
+            WHERE d.batsman IS NOT NULL
+            GROUP BY d.batsman, i.team, m.match_type
+            
+            UNION ALL
+            
+            SELECT 
+                d.bowler as player,
+                i.team,
+                m.match_type,
+                0 as batting_points,
+                0 as four_points,
+                0 as six_points,
+                0 as milestone_bonus,
+                SUM(CASE WHEN d.wicket IS NOT NULL AND d.wicket->>'kind' IN ('bowled', 'caught', 'lbw', 'stumped', 'hit wicket') THEN 25 ELSE 0 END) as wicket_points,
+                SUM(CASE WHEN d.wicket IS NOT NULL AND d.wicket->>'kind' IN ('bowled', 'caught', 'lbw', 'stumped', 'hit wicket') THEN 25 ELSE 0 END) as total_fantasy_points
+            FROM deliveries d
+            JOIN innings i ON d.inning_id = i.inning_id
+            JOIN matches m ON i.match_id = m.match_id
+            WHERE d.bowler IS NOT NULL
+            GROUP BY d.bowler, i.team, m.match_type
+        """)
+    
+    def create_custom_view(self, view_name: str, sql_query: str):
+        """Create a custom view in the database."""
+        self.conn.execute(f"CREATE OR REPLACE VIEW {view_name} AS {sql_query}")
+    
+    def list_views(self) -> List[str]:
+        """List all views in the database."""
+        result = self.conn.execute("SELECT table_name FROM information_schema.tables WHERE table_type = 'VIEW'").fetchall()
+        return [row[0] for row in result]
+    
+    def get_view_definition(self, view_name: str) -> str:
+        """Get the SQL definition of a view."""
+        result = self.conn.execute(f"SELECT sql FROM duckdb_views WHERE view_name = '{view_name}'").fetchone()
+        return result[0] if result else None
     
     def parse_yaml_file(self, file_path: str) -> dict:
         """Parse a Cricsheet YAML file."""

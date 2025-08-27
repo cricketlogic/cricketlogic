@@ -4,6 +4,7 @@ __pycache__/
 *$py.class
 data
 *.db
+*.duckdb
 
 # C extensions
 *.so
