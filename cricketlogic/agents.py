@@ -25,8 +25,9 @@ class CricketDataRetriever(dspy.Retrieve):
 
 class CricketQuerySignature(dspy.Signature):
     """Signature for answering cricket queries based on data warehouse."""
+    warehouse_info = dspy.InputField(desc="Detailed information about the cricket data warehouse schema and structure")
     query = dspy.InputField(desc="Natural language query about cricket data")
-    sql_query = dspy.OutputField(desc="SQL query to execute against the cricket data warehouse")
+    sql_query = dspy.OutputField(desc="SQL query to execute against the cricket data warehouse, considering match_type, competition, and gender filtering when appropriate")
     answer = dspy.OutputField(desc="Answer to the query based on the data")
 
 
@@ -40,8 +41,15 @@ class CricketQueryModule(dspy.Module):
         self.generate_answer = dspy.ChainOfThought(CricketQuerySignature)
     
     def forward(self, query: str):
+        # Get warehouse information
+        db = CricketDB(self.db_path)
+        try:
+            warehouse_info = db.get_warehouse_info()
+        finally:
+            db.close()
+        
         # Generate SQL query and answer
-        response = self.generate_answer(query=query)
+        response = self.generate_answer(warehouse_info=warehouse_info, query=query)
         
         # Execute the SQL query against the database
         db = CricketDB(self.db_path)
@@ -59,7 +67,8 @@ class CricketQueryModule(dspy.Module):
 
 class ViewCreationSignature(dspy.Signature):
     """Signature for creating new views based on natural language."""
-    description = dspy.InputField(desc="Natural language description of the view to create")
+    warehouse_info = dspy.InputField(desc="Detailed information about the cricket data warehouse schema and structure")
+    description = dspy.InputField(desc="Natural language description of the view to create, considering match_type, competition, and gender filtering when appropriate")
     view_name = dspy.OutputField(desc="Name for the new view")
     sql_query = dspy.OutputField(desc="SQL query for the new view")
 
@@ -73,8 +82,15 @@ class ViewCreationModule(dspy.Module):
         self.generate_view = dspy.ChainOfThought(ViewCreationSignature)
     
     def forward(self, description: str):
+        # Get warehouse information
+        db = CricketDB(self.db_path)
+        try:
+            warehouse_info = db.get_warehouse_info()
+        finally:
+            db.close()
+        
         # Generate view name and SQL query
-        response = self.generate_view(description=description)
+        response = self.generate_view(warehouse_info=warehouse_info, description=description)
         
         # Validate the SQL query by attempting to create the view
         db = CricketDB(self.db_path)

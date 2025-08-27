@@ -106,6 +106,8 @@ class CricketDB:
                 d.batsman,
                 i.team,
                 m.match_type,
+                m.competition,
+                m.gender,
                 COUNT(*) as balls_faced,
                 SUM(d.runs_batsman) as runs_scored,
                 SUM(CASE WHEN d.wicket IS NOT NULL AND d.wicket->>'kind' != 'run out' THEN 1 ELSE 0 END) as dismissals,
@@ -125,7 +127,7 @@ class CricketDB:
             JOIN innings i ON d.inning_id = i.inning_id
             JOIN matches m ON i.match_id = m.match_id
             WHERE d.batsman IS NOT NULL
-            GROUP BY d.batsman, i.team, m.match_type
+            GROUP BY d.batsman, i.team, m.match_type, m.competition, m.gender
         """)
         
         # Bowling performance view
@@ -135,6 +137,8 @@ class CricketDB:
                 d.bowler,
                 i.team,
                 m.match_type,
+                m.competition,
+                m.gender,
                 COUNT(DISTINCT i.inning_id) as innings_bowled,
                 COUNT(*) as balls_bowled,
                 SUM(d.runs_total) as runs_conceded,
@@ -158,7 +162,7 @@ class CricketDB:
             JOIN innings i ON d.inning_id = i.inning_id
             JOIN matches m ON i.match_id = m.match_id
             WHERE d.bowler IS NOT NULL
-            GROUP BY d.bowler, i.team, m.match_type
+            GROUP BY d.bowler, i.team, m.match_type, m.competition, m.gender
         """)
         
         # Partnership view
@@ -169,6 +173,8 @@ class CricketDB:
                 d1.batsman as batsman1,
                 d1.non_striker as batsman2,
                 m.match_type,
+                m.competition,
+                m.gender,
                 SUM(d1.runs_total) as partnership_runs,
                 COUNT(*) as balls_faced,
                 SUM(CASE WHEN d1.wicket IS NOT NULL THEN 1 ELSE 0 END) as partnership_wickets
@@ -176,7 +182,7 @@ class CricketDB:
             JOIN innings i ON d1.inning_id = i.inning_id
             JOIN matches m ON i.match_id = m.match_id
             WHERE d1.batsman IS NOT NULL AND d1.non_striker IS NOT NULL
-            GROUP BY i.team, d1.batsman, d1.non_striker, m.match_type
+            GROUP BY i.team, d1.batsman, d1.non_striker, m.match_type, m.competition, m.gender
         """)
         
         # Match summary view
@@ -185,6 +191,8 @@ class CricketDB:
             SELECT 
                 m.match_id,
                 m.match_type,
+                m.competition,
+                m.gender,
                 m.venue,
                 m.city,
                 m.dates[1] as match_date,
@@ -203,6 +211,8 @@ class CricketDB:
                 d.batsman as player,
                 i.team,
                 m.match_type,
+                m.competition,
+                m.gender,
                 SUM(d.runs_batsman) as batting_points,
                 SUM(CASE WHEN d.runs_total = 4 THEN 1 ELSE 0 END) as four_points,
                 SUM(CASE WHEN d.runs_total = 6 THEN 2 ELSE 0 END) as six_points,
@@ -227,7 +237,7 @@ class CricketDB:
             JOIN innings i ON d.inning_id = i.inning_id
             JOIN matches m ON i.match_id = m.match_id
             WHERE d.batsman IS NOT NULL
-            GROUP BY d.batsman, i.team, m.match_type
+            GROUP BY d.batsman, i.team, m.match_type, m.competition, m.gender
             
             UNION ALL
             
@@ -235,6 +245,8 @@ class CricketDB:
                 d.bowler as player,
                 i.team,
                 m.match_type,
+                m.competition,
+                m.gender,
                 0 as batting_points,
                 0 as four_points,
                 0 as six_points,
@@ -245,7 +257,7 @@ class CricketDB:
             JOIN innings i ON d.inning_id = i.inning_id
             JOIN matches m ON i.match_id = m.match_id
             WHERE d.bowler IS NOT NULL
-            GROUP BY d.bowler, i.team, m.match_type
+            GROUP BY d.bowler, i.team, m.match_type, m.competition, m.gender
         """)
     
     def create_custom_view(self, view_name: str, sql_query: str):
@@ -262,6 +274,11 @@ class CricketDB:
         result = self.conn.execute(f"SELECT sql FROM duckdb_views WHERE view_name = '{view_name}'").fetchone()
         return result[0] if result else None
     
+    def match_exists(self, match_id: str) -> bool:
+        """Check if a match with the given ID already exists in the database."""
+        result = self.conn.execute("SELECT COUNT(*) FROM matches WHERE match_id = ?", [match_id]).fetchone()
+        return result[0] > 0
+    
     def parse_yaml_file(self, file_path: str) -> dict:
         """Parse a Cricsheet YAML file."""
         with open(file_path, 'r') as file:
@@ -269,6 +286,11 @@ class CricketDB:
     
     def ingest_match(self, data: dict, match_id: str):
         """Ingest a single match into the database."""
+        # Check if match already exists
+        if self.match_exists(match_id):
+            print(f"Match {match_id} already exists in database. Skipping.")
+            return
+        
         # Insert match data
         match_data = {
             'match_id': match_id,
@@ -378,6 +400,65 @@ class CricketDB:
     def query(self, sql: str):
         """Execute a SQL query against the database."""
         return self.conn.execute(sql).fetchall()
+    
+    def get_warehouse_schema(self) -> Dict[str, List[str]]:
+        """Get the schema of the data warehouse for use by agents."""
+        schema = {}
+        
+        # Get table schemas
+        tables = self.query("SHOW TABLES")
+        for table_row in tables:
+            table_name = table_row[0]
+            columns = self.query(f"DESCRIBE {table_name}")
+            schema[table_name] = [col[0] for col in columns]  # Column names
+        
+        # Get view definitions
+        views = self.list_views()
+        schema["views"] = views
+        
+        return schema
+    
+    def get_warehouse_info(self) -> str:
+        """Get detailed information about the data warehouse for use by agents."""
+        info = []
+        info.append("Cricket Data Warehouse Schema:")
+        info.append("==============================")
+        
+        # Get table information
+        tables = self.query("SHOW TABLES")
+        for table_row in tables:
+            table_name = table_row[0]
+            info.append(f"\nTable: {table_name}")
+            columns = self.query(f"DESCRIBE {table_name}")
+            for col in columns:
+                info.append(f"  - {col[0]} ({col[1]})")
+        
+        # Get view information
+        info.append("\nPredefined Views:")
+        info.append("=================")
+        views = self.list_views()
+        for view_name in views:
+            info.append(f"\nView: {view_name}")
+            # Get a sample of the view data to show structure
+            try:
+                sample_data = self.query(f"SELECT * FROM {view_name} LIMIT 1")
+                if sample_data:
+                    columns = self.query(f"DESCRIBE {view_name}")
+                    for col in columns:
+                        info.append(f"  - {col[0]} ({col[1]})")
+            except:
+                info.append("  - (Unable to describe view structure)")
+        
+        # Add important filtering information
+        info.append("\nImportant Filtering Information:")
+        info.append("================================")
+        info.append("For nearly all aggregate queries, you should consider filtering by:")
+        info.append("  - match_type (e.g., 'Test', 'ODI', 'T20')")
+        info.append("  - competition (e.g., 'ICC World Cup', 'The Ashes')")
+        info.append("  - gender (e.g., 'male', 'female')")
+        info.append("\nUnique match identifier: match_id (filename of the ingested YAML file)")
+        
+        return "\n".join(info)
     
     def close(self):
         """Close the database connection."""

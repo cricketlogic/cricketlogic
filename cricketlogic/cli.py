@@ -21,6 +21,10 @@ def main():
     nl_query_parser.add_argument("question", help="Natural language question about the cricket data")
     nl_query_parser.add_argument("--db-path", default="cricket.duckdb", help="Path to DuckDB database file")
     
+    # Warehouse info command
+    info_parser = subparsers.add_parser("info", help="Get information about the data warehouse schema")
+    info_parser.add_argument("--db-path", default="cricket.duckdb", help="Path to DuckDB database file")
+    
     # Views command
     views_parser = subparsers.add_parser("views", help="Manage predefined and custom views")
     views_parser.add_argument("--db-path", default="cricket.duckdb", help="Path to DuckDB database file")
@@ -76,17 +80,32 @@ def main():
         print(f"Question: {args.question}")
         print("Note: DSPy integration is not fully implemented in this demo version.")
         print("In a full implementation, this would use DSPy agents to convert natural language to SQL.")
+        print("\nData Warehouse Information:")
+        db = CricketDB(args.db_path)
+        try:
+            warehouse_info = db.get_warehouse_info()
+            print(warehouse_info)
+        finally:
+            db.close()
         
         # Simple example responses
         if "top batsmen" in args.question.lower() or "runs scored" in args.question.lower():
-            print("Example SQL query that might be generated:")
-            print("SELECT batsman, team, runs_scored FROM batting_performance ORDER BY runs_scored DESC LIMIT 10")
+            print("\nExample SQL query that might be generated:")
+            print("SELECT batsman, team, match_type, competition, gender, runs_scored FROM batting_performance WHERE match_type = 'ODI' AND competition = 'ICC World Cup' ORDER BY runs_scored DESC LIMIT 10")
         elif "best bowler" in args.question.lower() or "wickets" in args.question.lower():
-            print("Example SQL query that might be generated:")
-            print("SELECT bowler, team, wickets_taken FROM bowling_performance ORDER BY wickets_taken DESC LIMIT 10")
+            print("\nExample SQL query that might be generated:")
+            print("SELECT bowler, team, match_type, competition, gender, wickets_taken FROM bowling_performance WHERE match_type = 'Test' AND gender = 'male' ORDER BY wickets_taken DESC LIMIT 10")
         else:
-            print("Example SQL query that might be generated:")
-            print("SELECT * FROM matches LIMIT 5")
+            print("\nExample SQL query that might be generated:")
+            print("SELECT * FROM matches WHERE match_type = 'T20' LIMIT 5")
+    
+    elif args.command == "info":
+        db = CricketDB(args.db_path)
+        try:
+            warehouse_info = db.get_warehouse_info()
+            print(warehouse_info)
+        finally:
+            db.close()
     
     elif args.command == "views":
         db = CricketDB(args.db_path)
@@ -114,20 +133,23 @@ def main():
                 print(f"Description: {args.description}")
                 print("Note: DSPy integration is not fully implemented in this demo version.")
                 print("In a full implementation, this would use DSPy agents to convert natural language to SQL.")
+                print("\nData Warehouse Information:")
+                warehouse_info = db.get_warehouse_info()
+                print(warehouse_info)
                 
                 # Simple example responses
                 if "strike rate" in args.description.lower():
-                    print("Example view name: high_sr_batsmen")
+                    print("\nExample view name: high_sr_batsmen")
                     print("Example SQL query that might be generated:")
-                    print("SELECT * FROM batting_performance WHERE strike_rate > 150")
+                    print("SELECT * FROM batting_performance WHERE strike_rate > 150 AND match_type = 'ODI'")
                 elif "economy" in args.description.lower():
-                    print("Example view name: best_economy_bowlers")
+                    print("\nExample view name: best_economy_bowlers")
                     print("Example SQL query that might be generated:")
-                    print("SELECT * FROM bowling_performance WHERE economy_rate < 5.0")
+                    print("SELECT * FROM bowling_performance WHERE economy_rate < 5.0 AND gender = 'male'")
                 else:
-                    print("Example view name: custom_view")
+                    print("\nExample view name: custom_view")
                     print("Example SQL query that might be generated:")
-                    print("SELECT * FROM matches")
+                    print("SELECT * FROM matches WHERE competition = 'The Ashes'")
             
             elif args.views_command == "show":
                 definition = db.get_view_definition(args.name)

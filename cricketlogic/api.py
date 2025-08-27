@@ -27,6 +27,7 @@ class NaturalLanguageQueryRequest(BaseModel):
 
 class NaturalLanguageQueryResponse(BaseModel):
     question: str
+    warehouse_info: str
     note: str
     example_sql: str
 
@@ -35,9 +36,13 @@ class NaturalLanguageViewRequest(BaseModel):
 
 class NaturalLanguageViewResponse(BaseModel):
     description: str
+    warehouse_info: str
     note: str
     example_view_name: str
     example_sql: str
+
+class WarehouseInfoResponse(BaseModel):
+    info: str
 
 @app.post("/query", response_model=QueryResponse)
 def query_database(query: QueryRequest):
@@ -54,19 +59,27 @@ def query_database(query: QueryRequest):
 @app.post("/ask", response_model=NaturalLanguageQueryResponse)
 def ask_question(query: NaturalLanguageQueryRequest):
     """Ask a natural language question about the cricket data."""
+    # Get warehouse information
+    db = CricketDB(app.state.db_path)
+    try:
+        warehouse_info = db.get_warehouse_info()
+    finally:
+        db.close()
+    
     # For now, we'll provide a simple demonstration without DSPy
     note = "Note: DSPy integration is not fully implemented in this demo version. In a full implementation, this would use DSPy agents to convert natural language to SQL."
     
     # Simple example responses
     if "top batsmen" in query.question.lower() or "runs scored" in query.question.lower():
-        example_sql = "SELECT batsman, team, runs_scored FROM batting_performance ORDER BY runs_scored DESC LIMIT 10"
+        example_sql = "SELECT batsman, team, match_type, competition, gender, runs_scored FROM batting_performance WHERE match_type = 'ODI' AND competition = 'ICC World Cup' ORDER BY runs_scored DESC LIMIT 10"
     elif "best bowler" in query.question.lower() or "wickets" in query.question.lower():
-        example_sql = "SELECT bowler, team, wickets_taken FROM bowling_performance ORDER BY wickets_taken DESC LIMIT 10"
+        example_sql = "SELECT bowler, team, match_type, competition, gender, wickets_taken FROM bowling_performance WHERE match_type = 'Test' AND gender = 'male' ORDER BY wickets_taken DESC LIMIT 10"
     else:
-        example_sql = "SELECT * FROM matches LIMIT 5"
+        example_sql = "SELECT * FROM matches WHERE match_type = 'T20' LIMIT 5"
     
     return NaturalLanguageQueryResponse(
         question=query.question,
+        warehouse_info=warehouse_info,
         note=note,
         example_sql=example_sql
     )
@@ -93,6 +106,18 @@ def get_table_schema(table_name: str):
     try:
         results = db.query(f"DESCRIBE {table_name}")
         return {"table": table_name, "schema": results}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    finally:
+        db.close()
+
+@app.get("/info", response_model=WarehouseInfoResponse)
+def get_warehouse_info():
+    """Get information about the data warehouse schema."""
+    db = CricketDB(app.state.db_path)
+    try:
+        info = db.get_warehouse_info()
+        return WarehouseInfoResponse(info=info)
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
     finally:
@@ -153,22 +178,30 @@ def create_view(view: ViewCreateRequest):
 @app.post("/views/natural-language", response_model=NaturalLanguageViewResponse)
 def create_view_natural_language(view: NaturalLanguageViewRequest):
     """Create a view from a natural language description."""
+    # Get warehouse information
+    db = CricketDB(app.state.db_path)
+    try:
+        warehouse_info = db.get_warehouse_info()
+    finally:
+        db.close()
+    
     # For now, we'll provide a simple demonstration without DSPy
     note = "Note: DSPy integration is not fully implemented in this demo version. In a full implementation, this would use DSPy agents to convert natural language to SQL."
     
     # Simple example responses
     if "strike rate" in view.description.lower():
         example_view_name = "high_sr_batsmen"
-        example_sql = "SELECT * FROM batting_performance WHERE strike_rate > 150"
+        example_sql = "SELECT * FROM batting_performance WHERE strike_rate > 150 AND match_type = 'ODI'"
     elif "economy" in view.description.lower():
         example_view_name = "best_economy_bowlers"
-        example_sql = "SELECT * FROM bowling_performance WHERE economy_rate < 5.0"
+        example_sql = "SELECT * FROM bowling_performance WHERE economy_rate < 5.0 AND gender = 'male'"
     else:
         example_view_name = "custom_view"
-        example_sql = "SELECT * FROM matches"
+        example_sql = "SELECT * FROM matches WHERE competition = 'The Ashes'"
     
     return NaturalLanguageViewResponse(
         description=view.description,
+        warehouse_info=warehouse_info,
         note=note,
         example_view_name=example_view_name,
         example_sql=example_sql

@@ -24,17 +24,21 @@ results = db.query("SELECT * FROM matches LIMIT 5")
 for row in results:
     print(row)
 
+# Get warehouse information for agents
+info = db.get_warehouse_info()
+print("Warehouse Info:", info)
+
 # List available views
 views = db.list_views()
 print("Available views:", views)
 
-# Query a predefined view
-batting_stats = db.query("SELECT * FROM batting_performance WHERE balls_faced > 10 ORDER BY strike_rate DESC LIMIT 5")
+# Query a predefined view with filtering
+batting_stats = db.query("SELECT * FROM batting_performance WHERE match_type = 'ODI' AND balls_faced > 10 ORDER BY strike_rate DESC LIMIT 5")
 for row in batting_stats:
     print(row)
 
-# Create a custom view
-db.create_custom_view("recent_matches", "SELECT * FROM matches WHERE dates[1] > '2023-01-01'")
+# Create a custom view with filtering
+db.create_custom_view("recent_odi_matches", "SELECT * FROM matches WHERE match_type = 'ODI' AND dates[1] > '2023-01-01'")
 
 # Get view definition
 definition = db.get_view_definition("batting_performance")
@@ -53,8 +57,11 @@ cricketlogic ingest /path/to/cricsheet/yaml/files --db-path my_cricket_data.duck
 # Query data with SQL
 cricketlogic query "SELECT * FROM matches LIMIT 5" --db-path my_cricket_data.duckdb
 
+# Get information about the data warehouse
+cricketlogic info --db-path my_cricket_data.duckdb
+
 # Ask natural language questions
-cricketlogic ask "Who are the top batsmen by runs scored?" --db-path my_cricket_data.duckdb
+cricketlogic ask "Who are the top batsmen by runs scored in ODI matches?" --db-path my_cricket_data.duckdb
 
 # List all available views
 cricketlogic views list --db-path my_cricket_data.duckdb
@@ -63,10 +70,10 @@ cricketlogic views list --db-path my_cricket_data.duckdb
 cricketlogic views predefined --db-path my_cricket_data.duckdb
 
 # Create a custom view with SQL
-cricketlogic views create top_batsmen "SELECT * FROM batting_performance WHERE strike_rate > 150" --db-path my_cricket_data.duckdb
+cricketlogic views create top_batsmen "SELECT * FROM batting_performance WHERE strike_rate > 150 AND match_type = 'T20'" --db-path my_cricket_data.duckdb
 
 # Create a view from natural language description
-cricketlogic views create-nl "Show me bowlers with economy rate under 5.0" --db-path my_cricket_data.duckdb
+cricketlogic views create-nl "Show me bowlers with economy rate under 5.0 in Test matches" --db-path my_cricket_data.duckdb
 
 # Show view definition
 cricketlogic views show batting_performance --db-path my_cricket_data.duckdb
@@ -83,6 +90,9 @@ Once the web service is running, you can query the database using HTTP requests:
 # Get list of tables
 curl http://localhost:8000/tables
 
+# Get warehouse information
+curl http://localhost:8000/info
+
 # Get list of views
 curl http://localhost:8000/views
 
@@ -95,22 +105,22 @@ curl http://localhost:8000/views/batting_performance
 # Create a custom view
 curl -X POST http://localhost:8000/views \
   -H "Content-Type: application/json" \
-  -d '{"name": "recent_matches", "sql": "SELECT * FROM matches WHERE dates[1] > \"2023-01-01\""}'
+  -d '{"name": "recent_matches", "sql": "SELECT * FROM matches WHERE dates[1] > \"2023-01-01\" AND match_type = \"ODI\""}'
 
 # Create a view from natural language description
 curl -X POST http://localhost:8000/views/natural-language \
   -H "Content-Type: application/json" \
-  -d '{"description": "Show me batsmen with strike rate above 150"}'
+  -d '{"description": "Show me batsmen with strike rate above 150 in T20 matches"}'
 
 # Execute a SQL query
 curl -X POST http://localhost:8000/query \
   -H "Content-Type: application/json" \
-  -d '{"sql": "SELECT * FROM batting_performance ORDER BY strike_rate DESC LIMIT 5"}'
+  -d '{"sql": "SELECT * FROM batting_performance WHERE match_type = \"ODI\" ORDER BY strike_rate DESC LIMIT 5"}'
 
 # Ask a natural language question
 curl -X POST http://localhost:8000/ask \
   -H "Content-Type: application/json" \
-  -d '{"question": "Who are the top batsmen by runs scored?"}'
+  -d '{"question": "Who are the top batsmen by runs scored in ICC World Cup matches?"}'
 ```
 
 ## Natural Language Agents
@@ -121,13 +131,13 @@ CricketLogic includes two DSPy-powered agents for natural language interaction:
 2. **View Creation Agent**: Creates new views from natural language descriptions
 
 Example natural language queries:
-- "Who are the top batsmen by runs scored?"
-- "Which bowlers have the best economy rates?"
-- "Show me matches played in London"
+- "Who are the top batsmen by runs scored in ODI matches?"
+- "Which bowlers have the best economy rates in Test matches?"
+- "Show me matches played in London during The Ashes"
 
 Example natural language view descriptions:
-- "Create a view of batsmen with strike rate above 150"
-- "Show me bowlers with economy rate under 5.0"
+- "Create a view of batsmen with strike rate above 150 in T20 matches"
+- "Show me bowlers with economy rate under 5.0 in male cricket"
 
 ## Predefined Analytical Views
 
@@ -139,30 +149,43 @@ CricketLogic comes with several predefined analytical views for common cricket m
 4. **match_summary**: Summary information for each match
 5. **fantasy_points**: Fantasy cricket points calculation for players
 
-Example queries using these views:
+Example queries using these views with filtering:
 
 ```sql
--- Top batsmen by strike rate (min 20 balls faced)
+-- Top batsmen by strike rate in ODI matches (min 20 balls faced)
 SELECT batsman, team, strike_rate 
 FROM batting_performance 
-WHERE balls_faced >= 20 
+WHERE balls_faced >= 20 AND match_type = 'ODI'
 ORDER BY strike_rate DESC 
 LIMIT 10;
 
--- Best economy bowlers (min 100 balls bowled)
+-- Best economy bowlers in Test matches (min 100 balls bowled)
 SELECT bowler, team, economy_rate 
 FROM bowling_performance 
-WHERE balls_bowled >= 100 
+WHERE balls_bowled >= 100 AND match_type = 'Test'
 ORDER BY economy_rate ASC 
 LIMIT 10;
 
--- Fantasy points for players in a specific match type
+-- Fantasy points for players in ICC World Cup matches
 SELECT player, team, total_fantasy_points 
 FROM fantasy_points 
-WHERE match_type = 'ODI' 
+WHERE competition = 'ICC World Cup'
 ORDER BY total_fantasy_points DESC 
 LIMIT 20;
 ```
+
+## Important Features
+
+### Duplicate Detection
+Matches are uniquely identified by their filename. When ingesting data, the system automatically checks if a match with the same filename has already been ingested and skips duplicates.
+
+### Filtering Criteria
+For nearly all aggregate queries, you should consider filtering by these important criteria:
+- **match_type**: 'Test', 'ODI', 'T20', etc.
+- **competition**: 'ICC World Cup', 'The Ashes', etc.
+- **gender**: 'male', 'female'
+
+These filters are automatically considered in the predefined views and should be used in custom queries for meaningful results.
 
 ## Data Model
 
@@ -173,5 +196,6 @@ The library creates the following tables in DuckDB:
 3. `deliveries` - Ball-by-ball delivery data
 4. `players` - Player information
 5. `teams` - Team information
+```
 ```
 ```
