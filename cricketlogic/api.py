@@ -1,6 +1,6 @@
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
-from typing import List, Any, Dict
+from typing import List, Any
 from cricketlogic.core import CricketDB
 
 app = FastAPI(title="CricketLogic API", description="API for the DuckDB-based cricket data warehouse")

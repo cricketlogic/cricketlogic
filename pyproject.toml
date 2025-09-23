@@ -20,6 +20,16 @@ cricketlogic = "cricketlogic.cli:main"
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^8.4.1"
+ruff = "^0.13.1"
+mypy = "^1.18.2"
+types-pyyaml = "^6.0.12.20250915"
+
+[tool.mypy]
+ignore_missing_imports = true
+
+[tool.ruff]
+line-length = 88
+target-version = "py311"
 
 [build-system]
 requires = ["poetry-core"]

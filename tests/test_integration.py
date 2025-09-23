@@ -8,8 +8,6 @@ import time
 import subprocess
 import os
 import tempfile
-import signal
-import sys
 
 def main():
     # Create a temporary directory for our test

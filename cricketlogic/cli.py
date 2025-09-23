@@ -1,5 +1,4 @@
 import argparse
-import sys
 from cricketlogic.core import CricketDB
 
 def main():

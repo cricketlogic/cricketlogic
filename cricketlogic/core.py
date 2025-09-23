@@ -1,7 +1,6 @@
 import duckdb
 import yaml
-import os
-from typing import Optional, List, Dict
+from typing import List, Dict
 from pathlib import Path
 
 
@@ -272,12 +271,12 @@ class CricketDB:
     def get_view_definition(self, view_name: str) -> str:
         """Get the SQL definition of a view."""
         result = self.conn.execute(f"SELECT sql FROM duckdb_views WHERE view_name = '{view_name}'").fetchone()
-        return result[0] if result else None
+        return result[0] if result else ""
     
     def match_exists(self, match_id: str) -> bool:
         """Check if a match with the given ID already exists in the database."""
         result = self.conn.execute("SELECT COUNT(*) FROM matches WHERE match_id = ?", [match_id]).fetchone()
-        return result[0] > 0
+        return result[0] > 0 if result else False
     
     def parse_yaml_file(self, file_path: str) -> dict:
         """Parse a Cricsheet YAML file."""
@@ -446,7 +445,7 @@ class CricketDB:
                     columns = self.query(f"DESCRIBE {view_name}")
                     for col in columns:
                         info.append(f"  - {col[0]} ({col[1]})")
-            except:
+            except Exception:
                 info.append("  - (Unable to describe view structure)")
         
         # Add important filtering information
