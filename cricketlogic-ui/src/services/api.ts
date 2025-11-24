@@ -1,5 +1,12 @@
 import axios from 'axios'
 
+const API_TOKEN = import.meta.env.VITE_API_TOKEN
+let dynamicToken: string | null = null
+
+export const setAuthToken = (token: string | null) => {
+  dynamicToken = token
+}
+
 // Create axios instance with base configuration
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000',
@@ -14,6 +21,11 @@ api.interceptors.request.use(
   (config) => {
     // You can add auth tokens here if needed
     console.log(`API Request: ${config.method?.toUpperCase()} ${config.url}`)
+    const bearer = API_TOKEN || dynamicToken
+    if (bearer) {
+      config.headers = config.headers || {}
+      config.headers.Authorization = `Bearer ${bearer}`
+    }
     return config
   },
   (error) => {
@@ -67,7 +79,7 @@ export const apiService = {
   async getTables(): Promise<string[]> {
     try {
       const response = await api.get('/tables')
-      return response.data
+      return response.data.tables || response.data
     } catch (error) {
       console.error('Failed to get tables:', error)
       return ['matches', 'innings', 'deliveries', 'players', 'teams']
@@ -77,7 +89,7 @@ export const apiService = {
   async getTableSchema(tableName: string) {
     try {
       const response = await api.get(`/schema/${tableName}`)
-      return response.data
+      return response.data.schema || response.data
     } catch (error) {
       console.error(`Failed to get schema for ${tableName}:`, error)
       throw error
@@ -88,7 +100,7 @@ export const apiService = {
   async getViews(): Promise<string[]> {
     try {
       const response = await api.get('/views')
-      return response.data
+      return response.data.views || response.data
     } catch (error) {
       console.error('Failed to get views:', error)
       return ['batting_performance', 'bowling_performance', 'partnerships', 'match_summary', 'fantasy_points']
@@ -98,7 +110,7 @@ export const apiService = {
   async getPredefinedViews(): Promise<ViewInfo[]> {
     try {
       const response = await api.get('/views/predefined')
-      return response.data
+      return response.data.views || response.data
     } catch (error) {
       console.error('Failed to get predefined views:', error)
       // Return fallback data
@@ -166,15 +178,7 @@ export const apiService = {
   async executeQuery(sql: string): Promise<QueryResponse> {
     try {
       const response = await api.post('/query', { sql })
-
-      // Ensure consistent response format
-      const data = response.data
-      return {
-        results: data.results || data,
-        columns: data.columns || (data.results && data.results.length > 0 ? Object.keys(data.results[0]) : []),
-        execution_time_ms: data.execution_time_ms || 0,
-        row_count: data.row_count || (data.results ? data.results.length : 0)
-      }
+      return response.data
     } catch (error) {
       console.error('Query execution failed:', error)
       throw error
@@ -250,6 +254,7 @@ export interface AgentResponse {
   sql?: string
   results?: any[]
   execution_time_ms?: number
+  note?: string
 }
 
 export default api

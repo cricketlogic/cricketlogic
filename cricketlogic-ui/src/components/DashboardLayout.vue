@@ -94,7 +94,8 @@
           </div>
 
           <div class="flex items-center space-x-4">
-            <!-- Theme Toggle -->
+            <GoogleAuthButton />
+
             <button
               @click="toggleTheme"
               class="p-2 rounded-md hover:bg-surface-100 dark:hover:bg-surface-700 transition-colors"
@@ -103,7 +104,6 @@
               <MoonIcon v-else class="w-5 h-5" />
             </button>
 
-            <!-- Status Indicator -->
             <div class="flex items-center space-x-2">
               <div :class="isConnected ? 'bg-success-500' : 'bg-error-500'" class="w-2 h-2 rounded-full"></div>
               <span class="text-sm text-surface-600 dark:text-surface-400">
@@ -133,6 +133,7 @@ import {
   SunIcon,
   MoonIcon
 } from '@heroicons/vue/24/outline'
+import GoogleAuthButton from './GoogleAuthButton.vue'
 
 const route = useRoute()
 const isDark = ref(false)

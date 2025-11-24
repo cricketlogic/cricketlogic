@@ -53,8 +53,18 @@ cricketlogic views create-nl "Show me batsmen with strike rate above 150 in T20 
 cricketlogic views show batting_performance
 
 # Start web service
-cricketlogic serve --host 0.0.0.0 --port 8000
+export CRICKETLOGIC_API_TOKEN="super-secret-token"
+cricketlogic serve --host 0.0.0.0 --port 8000 --api-token "$CRICKETLOGIC_API_TOKEN"
 ```
+
+### Authentication
+
+CricketLogic supports two authentication modes for the API (all endpoints except `/health`):
+
+1. **Static Bearer token** – provide `--api-token` (or set `CRICKETLOGIC_API_TOKEN`) when running `cricketlogic serve`, then send `Authorization: Bearer <token>` from your client. The UI can read this value via `VITE_API_TOKEN`.
+2. **Google Sign-In** – provide `--google-client-id` (or set `GOOGLE_CLIENT_ID`) with your OAuth client ID. The backend validates Google ID tokens and the UI can render a “Sign in with Google” button when `VITE_GOOGLE_CLIENT_ID` is defined. Once signed in, requests automatically attach the Google ID token.
+
+You may set both options simultaneously; Google tokens are preferred when present.
 
 ### Python API
 

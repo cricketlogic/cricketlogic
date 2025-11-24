@@ -1,11 +1,14 @@
 import duckdb
 import yaml
-from typing import List, Dict
+import re
+from typing import List, Dict, Any
 from pathlib import Path
 
 
 class CricketDB:
     """A DuckDB-based cricket data warehouse for Cricsheet YAML files."""
+
+    _IDENTIFIER_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
     
     def __init__(self, db_path: str = "cricket.duckdb"):
         """Initialize the CricketDB with a DuckDB connection."""
@@ -259,9 +262,16 @@ class CricketDB:
             GROUP BY d.bowler, i.team, m.match_type, m.competition, m.gender
         """)
     
+    def quote_identifier(self, name: str, identifier_type: str = "identifier") -> str:
+        """Validate and quote an identifier for safe SQL usage."""
+        if not self._IDENTIFIER_PATTERN.match(name):
+            raise ValueError(f"Invalid {identifier_type} name: {name}")
+        return f'"{name}"'
+    
     def create_custom_view(self, view_name: str, sql_query: str):
         """Create a custom view in the database."""
-        self.conn.execute(f"CREATE OR REPLACE VIEW {view_name} AS {sql_query}")
+        quoted_name = self.quote_identifier(view_name, "view")
+        self.conn.execute(f"CREATE OR REPLACE VIEW {quoted_name} AS {sql_query}")
     
     def list_views(self) -> List[str]:
         """List all views in the database."""
@@ -270,8 +280,30 @@ class CricketDB:
     
     def get_view_definition(self, view_name: str) -> str:
         """Get the SQL definition of a view."""
-        result = self.conn.execute(f"SELECT sql FROM duckdb_views WHERE view_name = '{view_name}'").fetchone()
+        self.quote_identifier(view_name, "view")
+        result = self.conn.execute("SELECT sql FROM duckdb_views WHERE view_name = ?", [view_name]).fetchone()
         return result[0] if result else ""
+    
+    def get_tables(self) -> List[str]:
+        """Return a list of all table names."""
+        tables = self.conn.execute("SHOW TABLES").fetchall()
+        return [row[0] for row in tables]
+    
+    def describe_table(self, table_name: str) -> List[Dict[str, Any]]:
+        """Describe a table's schema."""
+        quoted = self.quote_identifier(table_name, "table")
+        rows = self.conn.execute(f"DESCRIBE {quoted}").fetchall()
+        columns = []
+        for row in rows:
+            columns.append({
+                "name": row[0],
+                "type": row[1],
+                "null": row[2],
+                "key": row[3],
+                "default": row[4],
+                "extra": row[5]
+            })
+        return columns
     
     def match_exists(self, match_id: str) -> bool:
         """Check if a match with the given ID already exists in the database."""
@@ -322,6 +354,36 @@ class CricketDB:
                 $teams, $toss_decision, $toss_winner, $toss_uncontested, $venue, $outcome
             )
         """, match_data)
+
+        # Insert team data
+        teams = data['info'].get('teams', [])
+        for team in teams:
+            team_record = {
+                'team_id': team,
+                'name': team,
+                'country': data['info'].get('country')
+            }
+            self.conn.execute("""
+                INSERT OR IGNORE INTO teams VALUES (
+                    $team_id, $name, $country
+                )
+            """, team_record)
+
+        # Insert player data if available
+        players = data['info'].get('players', {})
+        for team_name, player_list in players.items():
+            for player_name in player_list:
+                player_record = {
+                    'player_id': f"{team_name}_{player_name}",
+                    'name': player_name,
+                    'team': team_name,
+                    'role': None
+                }
+                self.conn.execute("""
+                    INSERT OR IGNORE INTO players VALUES (
+                        $player_id, $name, $team, $role
+                    )
+                """, player_record)
         
         # Insert innings and deliveries data
         for inning_idx, inning_data in enumerate(data['innings']):
@@ -388,13 +450,31 @@ class CricketDB:
                 """, delivery_record)
     
     def ingest_directory(self, directory_path: str):
-        """Ingest all YAML files in a directory."""
+        """Ingest all YAML/YML files recursively in a directory."""
         path = Path(directory_path)
-        for file_path in path.glob("*.yaml"):
-            match_id = file_path.stem
-            data = self.parse_yaml_file(str(file_path))
-            self.ingest_match(data, match_id)
-            print(f"Ingested match {match_id}")
+        if not path.exists():
+            raise FileNotFoundError(f"Directory {directory_path} does not exist")
+        
+        candidates = []
+        if path.is_file():
+            candidates = [path]
+        else:
+            for file_path in path.rglob("*"):
+                if file_path.is_file() and file_path.suffix.lower() in {".yaml", ".yml"}:
+                    candidates.append(file_path)
+        
+        if not candidates:
+            print(f"No YAML files found in {directory_path}")
+            return
+        
+        for file_path in sorted(candidates):
+            try:
+                data = self.parse_yaml_file(str(file_path))
+                match_id = data.get('meta', {}).get('match_id') or file_path.stem
+                self.ingest_match(data, match_id)
+                print(f"Ingested match {match_id} from {file_path}")
+            except Exception as exc:
+                print(f"Failed to ingest {file_path}: {exc}")
     
     def query(self, sql: str):
         """Execute a SQL query against the database."""

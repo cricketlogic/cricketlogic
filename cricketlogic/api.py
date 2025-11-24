@@ -1,132 +1,259 @@
-from fastapi import FastAPI, HTTPException
+from datetime import datetime
+import os
+import re
+import time
+from typing import Any, Dict, List
+
+from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel
-from typing import List, Any
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from google.oauth2 import id_token as google_id_token
+from google.auth.transport import requests as google_requests
+
 from cricketlogic.core import CricketDB
+from cricketlogic.agents import CricketQueryModule, ViewCreationModule
 
 app = FastAPI(title="CricketLogic API", description="API for the DuckDB-based cricket data warehouse")
+app.state.db_path = "cricket.duckdb"
+app.state.api_token = os.environ.get("CRICKETLOGIC_API_TOKEN")
+app.state.google_client_id = os.environ.get("GOOGLE_CLIENT_ID")
+
 
 class QueryRequest(BaseModel):
     sql: str
 
+
 class QueryResponse(BaseModel):
-    results: List[Any]
+    columns: List[str]
+    results: List[Dict[str, Any]]
+    row_count: int
+    execution_time_ms: float
+
 
 class ViewCreateRequest(BaseModel):
     name: str
     sql: str
 
+
 class ViewListResponse(BaseModel):
     views: List[str]
+
 
 class ViewDefinitionResponse(BaseModel):
     name: str
     definition: str
 
+
 class NaturalLanguageQueryRequest(BaseModel):
     question: str
 
+
 class NaturalLanguageQueryResponse(BaseModel):
-    question: str
-    warehouse_info: str
-    note: str
-    example_sql: str
+    answer: str
+    sql: str
+    results: List[Dict[str, Any]]
+    note: str | None = None
+
 
 class NaturalLanguageViewRequest(BaseModel):
     description: str
 
+
 class NaturalLanguageViewResponse(BaseModel):
-    description: str
-    warehouse_info: str
-    note: str
-    example_view_name: str
-    example_sql: str
+    view_name: str
+    sql: str
+    message: str
+
 
 class WarehouseInfoResponse(BaseModel):
-    info: str
+    tables: List[str]
+    views: List[str]
+    total_matches: int
+    total_players: int
+    schema_info: str
 
-@app.post("/query", response_model=QueryResponse)
+
+class TableSchemaResponse(BaseModel):
+    table: str
+    schema: List[Dict[str, Any]]
+
+
+class TableListResponse(BaseModel):
+    tables: List[str]
+
+
+class HealthResponse(BaseModel):
+    status: str
+    timestamp: str
+
+
+SAFE_QUERY_PATTERN = re.compile(r"^(select|with)\b", re.IGNORECASE)
+security = HTTPBearer(auto_error=False)
+GOOGLE_AUTH_REQUEST = google_requests.Request()
+
+
+def _get_db() -> CricketDB:
+    return CricketDB(app.state.db_path)
+
+
+def _format_query_results(result) -> tuple[List[str], List[Dict[str, Any]]]:
+    columns = [col[0] for col in (result.description or [])]
+    rows = result.fetchall()
+    formatted = [
+        {columns[idx]: row[idx] for idx in range(len(columns))}
+        for row in rows
+    ]
+    return columns, formatted
+
+
+def _ensure_safe_select(sql: str):
+    statement = sql.strip()
+    if not statement:
+        raise HTTPException(status_code=400, detail="SQL query cannot be empty")
+    normalized = statement.rstrip(";")
+    if ";" in normalized:
+        raise HTTPException(status_code=400, detail="Only single SQL statements are allowed")
+    leading = normalized.lstrip("(").strip()
+    if not SAFE_QUERY_PATTERN.match(leading):
+        raise HTTPException(status_code=400, detail="Only SELECT statements are allowed for this endpoint")
+
+
+def require_token(credentials: HTTPAuthorizationCredentials = Depends(security)):
+    google_client_id = getattr(app.state, "google_client_id", None)
+    static_token = getattr(app.state, "api_token", None)
+    if google_client_id:
+        if not credentials or credentials.scheme.lower() != "bearer":
+            raise HTTPException(status_code=401, detail="Google ID token required")
+        try:
+            idinfo = google_id_token.verify_oauth2_token(
+                credentials.credentials,
+                GOOGLE_AUTH_REQUEST,
+                google_client_id,
+            )
+            # Optional issuer check
+            if idinfo.get("iss") not in {"accounts.google.com", "https://accounts.google.com"}:
+                raise HTTPException(status_code=401, detail="Invalid token issuer")
+            return idinfo
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(status_code=401, detail=f"Invalid Google ID token: {exc}")
+    if static_token:
+        if not credentials or credentials.scheme.lower() != "bearer":
+            raise HTTPException(status_code=401, detail="Bearer token required")
+        if credentials.credentials != static_token:
+            raise HTTPException(status_code=401, detail="Invalid API token")
+        return {"token": static_token}
+    raise HTTPException(status_code=503, detail="Authentication is not configured")
+
+
+PROTECTED = [Depends(require_token)]
+
+
+@app.post("/query", response_model=QueryResponse, dependencies=PROTECTED)
 def query_database(query: QueryRequest):
     """Execute a SQL query against the cricket database."""
-    db = CricketDB(app.state.db_path)
+    _ensure_safe_select(query.sql)
+    db = _get_db()
     try:
-        results = db.query(query.sql)
-        return QueryResponse(results=results)
+        start = time.perf_counter()
+        result = db.conn.execute(query.sql)
+        columns, formatted = _format_query_results(result)
+        duration = (time.perf_counter() - start) * 1000
+        return QueryResponse(
+            columns=columns,
+            results=formatted,
+            row_count=len(formatted),
+            execution_time_ms=duration
+        )
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
     finally:
         db.close()
 
-@app.post("/ask", response_model=NaturalLanguageQueryResponse)
+
+@app.post("/ask", response_model=NaturalLanguageQueryResponse, dependencies=PROTECTED)
 def ask_question(query: NaturalLanguageQueryRequest):
     """Ask a natural language question about the cricket data."""
-    # Get warehouse information
-    db = CricketDB(app.state.db_path)
+    db = _get_db()
     try:
-        warehouse_info = db.get_warehouse_info()
+        query_module = CricketQueryModule(app.state.db_path)
+        result = query_module.forward(query.question)
+
+        # Execute SQL to get formatted results
+        try:
+            sql_result = db.conn.execute(result.sql_query)
+            _, formatted = _format_query_results(sql_result)
+        except Exception:
+            formatted = []
+
+        return NaturalLanguageQueryResponse(
+            answer=result.answer,
+            sql=result.sql_query,
+            results=formatted,
+            note=None
+        )
     finally:
         db.close()
-    
-    # For now, we'll provide a simple demonstration without DSPy
-    note = "Note: DSPy integration is not fully implemented in this demo version. In a full implementation, this would use DSPy agents to convert natural language to SQL."
-    
-    # Simple example responses
-    if "top batsmen" in query.question.lower() or "runs scored" in query.question.lower():
-        example_sql = "SELECT batsman, team, match_type, competition, gender, runs_scored FROM batting_performance WHERE match_type = 'ODI' AND competition = 'ICC World Cup' ORDER BY runs_scored DESC LIMIT 10"
-    elif "best bowler" in query.question.lower() or "wickets" in query.question.lower():
-        example_sql = "SELECT bowler, team, match_type, competition, gender, wickets_taken FROM bowling_performance WHERE match_type = 'Test' AND gender = 'male' ORDER BY wickets_taken DESC LIMIT 10"
-    else:
-        example_sql = "SELECT * FROM matches WHERE match_type = 'T20' LIMIT 5"
-    
-    return NaturalLanguageQueryResponse(
-        question=query.question,
-        warehouse_info=warehouse_info,
-        note=note,
-        example_sql=example_sql
-    )
 
-@app.get("/health")
+
+@app.get("/health", response_model=HealthResponse)
 def health_check():
     """Health check endpoint."""
-    return {"status": "ok"}
+    return HealthResponse(status="ok", timestamp=datetime.utcnow().isoformat() + "Z")
 
-@app.get("/tables")
+
+@app.get("/tables", response_model=TableListResponse, dependencies=PROTECTED)
 def list_tables():
     """List all tables in the database."""
-    db = CricketDB(app.state.db_path)
+    db = _get_db()
     try:
-        results = db.query("SHOW TABLES")
-        return {"tables": [row[0] for row in results]}
+        tables = db.get_tables()
+        return TableListResponse(tables=tables)
     finally:
         db.close()
 
-@app.get("/schema/{table_name}")
+
+@app.get("/schema/{table_name}", response_model=TableSchemaResponse, dependencies=PROTECTED)
 def get_table_schema(table_name: str):
     """Get the schema of a specific table."""
-    db = CricketDB(app.state.db_path)
+    db = _get_db()
     try:
-        results = db.query(f"DESCRIBE {table_name}")
-        return {"table": table_name, "schema": results}
+        schema = db.describe_table(table_name)
+        return TableSchemaResponse(table=table_name, schema=schema)
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
     finally:
         db.close()
 
-@app.get("/info", response_model=WarehouseInfoResponse)
+
+@app.get("/info", response_model=WarehouseInfoResponse, dependencies=PROTECTED)
 def get_warehouse_info():
     """Get information about the data warehouse schema."""
-    db = CricketDB(app.state.db_path)
+    db = _get_db()
     try:
-        info = db.get_warehouse_info()
-        return WarehouseInfoResponse(info=info)
+        tables = db.get_tables()
+        views = db.list_views()
+        total_matches = db.conn.execute("SELECT COUNT(*) FROM matches").fetchone()[0]
+        total_players = db.conn.execute("SELECT COUNT(*) FROM players").fetchone()[0]
+        schema_info = db.get_warehouse_info()
+        return WarehouseInfoResponse(
+            tables=tables,
+            views=views,
+            total_matches=total_matches,
+            total_players=total_players,
+            schema_info=schema_info
+        )
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
     finally:
         db.close()
 
-@app.get("/views", response_model=ViewListResponse)
+
+@app.get("/views", response_model=ViewListResponse, dependencies=PROTECTED)
 def list_views():
     """List all views in the database."""
-    db = CricketDB(app.state.db_path)
+    db = _get_db()
     try:
         views = db.list_views()
         return ViewListResponse(views=views)
@@ -135,38 +262,46 @@ def list_views():
     finally:
         db.close()
 
-@app.get("/views/predefined")
+
+@app.get("/views/predefined", dependencies=PROTECTED)
 def list_predefined_views():
     """List predefined views with descriptions."""
     return {
         "views": [
             {
                 "name": "batting_performance",
-                "description": "Batting statistics including runs, average, strike rate, etc."
+                "description": "Batting statistics including runs, average, strike rate, etc.",
+                "columns": ["batsman", "team", "match_type", "runs_scored", "strike_rate"]
             },
             {
                 "name": "bowling_performance",
-                "description": "Bowling statistics including wickets, economy, average, etc."
+                "description": "Bowling statistics including wickets, economy, average, etc.",
+                "columns": ["bowler", "team", "match_type", "wickets_taken", "economy_rate"]
             },
             {
                 "name": "partnerships",
-                "description": "Partnership data between batsmen"
+                "description": "Partnership data between batsmen",
+                "columns": ["team", "batsman1", "batsman2", "partnership_runs", "balls_faced"]
             },
             {
                 "name": "match_summary",
-                "description": "Summary information for each match"
+                "description": "Summary information for each match",
+                "columns": ["match_id", "match_type", "competition", "venue", "match_outcome"]
             },
             {
                 "name": "fantasy_points",
-                "description": "Fantasy cricket points calculation for players"
+                "description": "Fantasy cricket points calculation for players",
+                "columns": ["player", "team", "match_type", "batting_points", "total_fantasy_points"]
             }
         ]
     }
 
-@app.post("/views")
+
+@app.post("/views", dependencies=PROTECTED)
 def create_view(view: ViewCreateRequest):
     """Create a custom view in the database."""
-    db = CricketDB(app.state.db_path)
+    _ensure_safe_select(view.sql)
+    db = _get_db()
     try:
         db.create_custom_view(view.name, view.sql)
         return {"message": f"View '{view.name}' created successfully"}
@@ -175,48 +310,31 @@ def create_view(view: ViewCreateRequest):
     finally:
         db.close()
 
-@app.post("/views/natural-language", response_model=NaturalLanguageViewResponse)
+
+@app.post("/views/natural-language", response_model=NaturalLanguageViewResponse, dependencies=PROTECTED)
 def create_view_natural_language(view: NaturalLanguageViewRequest):
     """Create a view from a natural language description."""
-    # Get warehouse information
-    db = CricketDB(app.state.db_path)
-    try:
-        warehouse_info = db.get_warehouse_info()
-    finally:
-        db.close()
-    
-    # For now, we'll provide a simple demonstration without DSPy
-    note = "Note: DSPy integration is not fully implemented in this demo version. In a full implementation, this would use DSPy agents to convert natural language to SQL."
-    
-    # Simple example responses
-    if "strike rate" in view.description.lower():
-        example_view_name = "high_sr_batsmen"
-        example_sql = "SELECT * FROM batting_performance WHERE strike_rate > 150 AND match_type = 'ODI'"
-    elif "economy" in view.description.lower():
-        example_view_name = "best_economy_bowlers"
-        example_sql = "SELECT * FROM bowling_performance WHERE economy_rate < 5.0 AND gender = 'male'"
-    else:
-        example_view_name = "custom_view"
-        example_sql = "SELECT * FROM matches WHERE competition = 'The Ashes'"
-    
+    view_module = ViewCreationModule(app.state.db_path)
+    result = view_module.forward(view.description)
+
     return NaturalLanguageViewResponse(
-        description=view.description,
-        warehouse_info=warehouse_info,
-        note=note,
-        example_view_name=example_view_name,
-        example_sql=example_sql
+        view_name=result.view_name,
+        sql=result.sql_query,
+        message=result.message
     )
 
-@app.get("/views/{view_name}", response_model=ViewDefinitionResponse)
+
+@app.get("/views/{view_name}", response_model=ViewDefinitionResponse, dependencies=PROTECTED)
 def get_view_definition(view_name: str):
     """Get the SQL definition of a view."""
-    db = CricketDB(app.state.db_path)
+    db = _get_db()
     try:
         definition = db.get_view_definition(view_name)
         if definition:
             return ViewDefinitionResponse(name=view_name, definition=definition)
-        else:
-            raise HTTPException(status_code=404, detail=f"View '{view_name}' not found")
+        raise HTTPException(status_code=404, detail=f"View '{view_name}' not found")
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
     finally:

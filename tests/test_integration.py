@@ -10,6 +10,9 @@ import os
 import tempfile
 
 def main():
+    API_TOKEN = "integration-test-token"
+    headers = {"Authorization": f"Bearer {API_TOKEN}"}
+
     # Create a temporary directory for our test
     with tempfile.TemporaryDirectory() as temp_dir:
         # Create database path
@@ -91,10 +94,11 @@ innings:
         # Start the web service
         print("Starting web service...")
         process = subprocess.Popen([
-            "poetry", "run", "cricketlogic", "serve",
+            "uv", "run", "cricketlogic", "serve",
             "--host", "127.0.0.1",
             "--port", "8002",
-            "--db-path", db_path
+            "--db-path", db_path,
+            "--api-token", API_TOKEN
         ])
         
         # Wait for the service to start
@@ -110,7 +114,7 @@ innings:
             
             # Test tables endpoint
             print("Testing tables endpoint...")
-            response = requests.get("http://127.0.0.1:8002/tables")
+            response = requests.get("http://127.0.0.1:8002/tables", headers=headers)
             assert response.status_code == 200
             tables = response.json()["tables"]
             expected_tables = {"matches", "innings", "deliveries", "players", "teams"}
@@ -120,7 +124,7 @@ innings:
             # Ingest data using CLI
             print("Ingesting data...")
             ingest_process = subprocess.run([
-                "poetry", "run", "cricketlogic", "ingest",
+                "uv", "run", "cricketlogic", "ingest",
                 data_dir,
                 "--db-path", db_path
             ], capture_output=True, text=True)
@@ -132,12 +136,14 @@ innings:
             print("Querying data through web API...")
             response = requests.post(
                 "http://127.0.0.1:8002/query",
-                json={"sql": "SELECT COUNT(*) FROM matches"}
+                headers=headers,
+                json={"sql": "SELECT COUNT(*) AS match_count FROM matches"}
             )
             assert response.status_code == 200
-            results = response.json()["results"]
+            body = response.json()
+            results = body["results"]
             assert len(results) == 1
-            assert results[0][0] == 1
+            assert results[0].get("match_count") == 1
             print("  Query through web API passed!")
             
             print("\nAll integration tests passed!")

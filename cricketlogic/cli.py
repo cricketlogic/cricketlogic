@@ -1,5 +1,7 @@
 import argparse
+import os
 from cricketlogic.core import CricketDB
+from cricketlogic.agents import CricketQueryModule, ViewCreationModule
 
 def main():
     parser = argparse.ArgumentParser(description="CricketLogic - DuckDB-based cricket data warehouse")
@@ -54,6 +56,8 @@ def main():
     serve_parser.add_argument("--host", default="127.0.0.1", help="Host to bind the server to")
     serve_parser.add_argument("--port", type=int, default=8000, help="Port to bind the server to")
     serve_parser.add_argument("--db-path", default="cricket.duckdb", help="Path to DuckDB database file")
+    serve_parser.add_argument("--api-token", default=None, help="Bearer token required to access the API (can also be set via CRICKETLOGIC_API_TOKEN)")
+    serve_parser.add_argument("--google-client-id", default=None, help="Google OAuth Client ID to verify ID tokens (can also be set via GOOGLE_CLIENT_ID)")
     
     args = parser.parse_args()
     
@@ -75,28 +79,10 @@ def main():
             db.close()
     
     elif args.command == "ask":
-        # For now, we'll provide a simple demonstration without DSPy
         print(f"Question: {args.question}")
-        print("Note: DSPy integration is not fully implemented in this demo version.")
-        print("In a full implementation, this would use DSPy agents to convert natural language to SQL.")
-        print("\nData Warehouse Information:")
-        db = CricketDB(args.db_path)
-        try:
-            warehouse_info = db.get_warehouse_info()
-            print(warehouse_info)
-        finally:
-            db.close()
-        
-        # Simple example responses
-        if "top batsmen" in args.question.lower() or "runs scored" in args.question.lower():
-            print("\nExample SQL query that might be generated:")
-            print("SELECT batsman, team, match_type, competition, gender, runs_scored FROM batting_performance WHERE match_type = 'ODI' AND competition = 'ICC World Cup' ORDER BY runs_scored DESC LIMIT 10")
-        elif "best bowler" in args.question.lower() or "wickets" in args.question.lower():
-            print("\nExample SQL query that might be generated:")
-            print("SELECT bowler, team, match_type, competition, gender, wickets_taken FROM bowling_performance WHERE match_type = 'Test' AND gender = 'male' ORDER BY wickets_taken DESC LIMIT 10")
-        else:
-            print("\nExample SQL query that might be generated:")
-            print("SELECT * FROM matches WHERE match_type = 'T20' LIMIT 5")
+        query_module = CricketQueryModule(args.db_path)
+        result = query_module.forward(args.question)
+        print(result.answer)
     
     elif args.command == "info":
         db = CricketDB(args.db_path)
@@ -128,27 +114,13 @@ def main():
                 print(f"Successfully created view '{args.name}'")
             
             elif args.views_command == "create-nl":
-                # For now, we'll provide a simple demonstration without DSPy
                 print(f"Description: {args.description}")
-                print("Note: DSPy integration is not fully implemented in this demo version.")
-                print("In a full implementation, this would use DSPy agents to convert natural language to SQL.")
-                print("\nData Warehouse Information:")
-                warehouse_info = db.get_warehouse_info()
-                print(warehouse_info)
-                
-                # Simple example responses
-                if "strike rate" in args.description.lower():
-                    print("\nExample view name: high_sr_batsmen")
-                    print("Example SQL query that might be generated:")
-                    print("SELECT * FROM batting_performance WHERE strike_rate > 150 AND match_type = 'ODI'")
-                elif "economy" in args.description.lower():
-                    print("\nExample view name: best_economy_bowlers")
-                    print("Example SQL query that might be generated:")
-                    print("SELECT * FROM bowling_performance WHERE economy_rate < 5.0 AND gender = 'male'")
-                else:
-                    print("\nExample view name: custom_view")
-                    print("Example SQL query that might be generated:")
-                    print("SELECT * FROM matches WHERE competition = 'The Ashes'")
+                view_module = ViewCreationModule(args.db_path)
+                result = view_module.forward(args.description)
+                print(f"\nView name: {result.view_name}")
+                print(f"SQL query: {result.sql_query}")
+                print(f"Validation: {result.validation}")
+                print(result.message)
             
             elif args.views_command == "show":
                 definition = db.get_view_definition(args.name)
@@ -169,6 +141,12 @@ def main():
         
         # Pass the db_path to the API app
         api_app.state.db_path = args.db_path
+        api_token = args.api_token or os.environ.get("CRICKETLOGIC_API_TOKEN")
+        google_client_id = args.google_client_id or os.environ.get("GOOGLE_CLIENT_ID")
+        if not api_token and not google_client_id:
+            raise ValueError("Authentication required. Provide --api-token or --google-client-id (or set env vars).")
+        api_app.state.api_token = api_token
+        api_app.state.google_client_id = google_client_id
         
         uvicorn.run(api_app, host=args.host, port=args.port)
     

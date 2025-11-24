@@ -1,28 +1,31 @@
-[tool.poetry]
+[project]
 name = "cricketlogic"
 version = "0.1.0"
 description = "A DuckDB-based cricket data warehouse for ingesting and analyzing Cricsheet YAML files"
-authors = ["Dipankar Sarkar <me@dipankar.name>"]
+authors = [{name = "Dipankar Sarkar", email = "me@dipankar.name"}]
 readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "pyyaml>=6.0.2",
+    "duckdb>=0.10.0,<1.0",
+    "typer>=0.9.0",
+    "fastapi>=0.104.0",
+    "uvicorn>=0.23.0",
+    "requests>=2.32.5",
+    "dspy-ai==2.4.9",
+    "google-auth>=2.36.0",
+]
 
-[tool.poetry.dependencies]
-python = "^3.11"
-pyyaml = "^6.0.2"
-duckdb = "^0.10.0"
-typer = "^0.9.0"
-fastapi = "^0.104.0"
-uvicorn = "^0.23.0"
-requests = "^2.32.5"
-dspy-ai = "2.4.9"
-
-[tool.poetry.scripts]
+[project.scripts]
 cricketlogic = "cricketlogic.cli:main"
 
-[tool.poetry.group.dev.dependencies]
-pytest = "^8.4.1"
-ruff = "^0.13.1"
-mypy = "^1.18.2"
-types-pyyaml = "^6.0.12.20250915"
+[dependency-groups]
+dev = [
+    "pytest>=8.4.1",
+    "ruff>=0.13.1",
+    "mypy>=1.18.2",
+    "types-pyyaml>=6.0.12.20250915",
+]
 
 [tool.mypy]
 ignore_missing_imports = true
@@ -32,5 +35,5 @@ line-length = 88
 target-version = "py311"
 
 [build-system]
-requires = ["poetry-core"]
-build-backend = "poetry.core.masonry.api"
+requires = ["hatchling"]
+build-backend = "hatchling.build"
