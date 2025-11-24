@@ -22,20 +22,50 @@ pip install cricketlogic
 
 ## Usage
 
+### Downloading Data from Cricsheet.org
+
+CricketLogic includes an automatic downloader that fetches matches directly from cricsheet.org:
+
+```bash
+# Auto-update with recent matches (recommended for regular updates)
+uv run cricketlogic download auto-update --days 7
+
+# Download all available matches (20,000+ matches, ~100MB)
+uv run cricketlogic download all
+
+# Download recent matches only
+uv run cricketlogic download recent --days 7
+
+# Download by match type
+uv run cricketlogic download by-type odi
+uv run cricketlogic download by-type t20
+
+# Download by competition
+uv run cricketlogic download by-competition ipl
+uv run cricketlogic download by-competition bbl
+
+# All download commands support --format yaml or --format json
+uv run cricketlogic download auto-update --format json --days 30
+```
+
+**Recommended workflow:**
+1. Initial setup: `uv run cricketlogic download all` (one-time)
+2. Regular updates: `uv run cricketlogic download auto-update` (weekly)
+
 ### CLI
 
 ```bash
-# Ingest data from YAML files
-cricketlogic ingest /path/to/yaml/files
+# Ingest data from local YAML files
+uv run cricketlogic ingest /path/to/yaml/files
 
 # Query data with SQL
-cricketlogic query "SELECT * FROM matches LIMIT 10"
+uv run cricketlogic query "SELECT * FROM matches LIMIT 10"
 
 # Ask natural language questions
-cricketlogic ask "Who are the top batsmen by runs scored in ODI matches?"
+uv run cricketlogic ask "Who are the top batsmen by runs scored in ODI matches?"
 
 # Get information about the data warehouse schema
-cricketlogic info
+uv run cricketlogic info
 
 # List all available views
 cricketlogic views list
@@ -144,6 +174,31 @@ CricketLogic includes two DSPy-powered agents for natural language interaction:
 1. **Query Agent**: Answers natural language questions about cricket data
 2. **View Creation Agent**: Creates new views from natural language descriptions
 
+### DSPy Configuration
+
+To enable AI-powered natural language queries, configure DSPy with either Claude or OpenAI:
+
+**Using Claude (Anthropic):**
+```bash
+export CRICKETLOGIC_DSPY_MODEL="claude-3-5-sonnet-20241022"
+export CRICKETLOGIC_DSPY_API_KEY="your-anthropic-api-key"
+```
+
+**Using OpenAI:**
+```bash
+export CRICKETLOGIC_DSPY_MODEL="gpt-4"
+export CRICKETLOGIC_DSPY_API_KEY="your-openai-api-key"
+```
+
+**Manual provider override:**
+```bash
+export CRICKETLOGIC_DSPY_PROVIDER="anthropic"  # or "openai"
+```
+
+The provider is auto-detected from the model name (models starting with "claude" use Anthropic, "gpt" or "o1" use OpenAI).
+
+**Note:** Without configuration, the agents fall back to simple heuristic pattern matching.
+
 ### Query Agent
 
 The query agent can answer questions like:
@@ -151,27 +206,70 @@ The query agent can answer questions like:
 - "Which bowlers have the best economy rates in Test matches?"
 - "Show me matches played in London during The Ashes"
 
+**CLI Usage:**
+```bash
+uv run cricketlogic ask "Who are the top batsmen in ODI World Cup?"
+```
+
+**API Usage:**
+```bash
+curl -X POST http://localhost:8000/ask \
+  -H "Authorization: Bearer your-token" \
+  -H "Content-Type: application/json" \
+  -d '{"question": "Who are the top batsmen in ODI World Cup?"}'
+```
+
 ### View Creation Agent
 
 The view creation agent can create views from descriptions like:
 - "Create a view of batsmen with strike rate above 150 in T20 matches"
 - "Show me bowlers with economy rate under 5.0 in male cricket"
 
+**CLI Usage:**
+```bash
+uv run cricketlogic views create-nl "Batsmen with strike rate above 150 in ODI"
+```
+
+**API Usage:**
+```bash
+curl -X POST http://localhost:8000/views/natural-language \
+  -H "Authorization: Bearer your-token" \
+  -H "Content-Type: application/json" \
+  -d '{"description": "Batsmen with strike rate above 150 in ODI"}'
+```
+
 ## Web API Endpoints
 
 Once the web service is running, you can access the following endpoints:
 
-- `GET /health` - Health check
+### Data Management
+- `GET /health` - Health check (public, no auth)
+- `POST /download/auto-update` - Auto-update database with recent matches from cricsheet.org
+
+### Schema & Metadata
 - `GET /tables` - List all tables
 - `GET /schema/{table_name}` - Get schema for a specific table
 - `GET /info` - Get information about the data warehouse schema
+
+### Views
 - `GET /views` - List all views
 - `GET /views/predefined` - List predefined views with descriptions
 - `POST /views` - Create a custom view
 - `POST /views/natural-language` - Create a view from natural language description
 - `GET /views/{view_name}` - Get the definition of a view
+
+### Queries
 - `POST /query` - Execute a SQL query
 - `POST /ask` - Ask a natural language question
+
+### Example: Auto-update via API
+
+```bash
+curl -X POST http://localhost:8000/download/auto-update \
+  -H "Authorization: Bearer your-token" \
+  -H "Content-Type: application/json" \
+  -d '{"days": 7, "format": "yaml"}'
+```
 
 ## Important Features
 

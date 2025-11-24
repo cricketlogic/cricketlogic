@@ -12,6 +12,7 @@ from google.auth.transport import requests as google_requests
 
 from cricketlogic.core import CricketDB
 from cricketlogic.agents import CricketQueryModule, ViewCreationModule
+from cricketlogic.downloader import CricsheetDownloader
 
 app = FastAPI(title="CricketLogic API", description="API for the DuckDB-based cricket data warehouse")
 app.state.db_path = "cricket.duckdb"
@@ -85,6 +86,18 @@ class TableListResponse(BaseModel):
 class HealthResponse(BaseModel):
     status: str
     timestamp: str
+
+
+class DownloadRequest(BaseModel):
+    days: int = 7
+    format: str = "yaml"
+
+
+class DownloadResponse(BaseModel):
+    status: str
+    new_matches: int
+    total_matches: int
+    message: str
 
 
 SAFE_QUERY_PATTERN = re.compile(r"^(select|with)\b", re.IGNORECASE)
@@ -339,3 +352,38 @@ def get_view_definition(view_name: str):
         raise HTTPException(status_code=400, detail=str(e))
     finally:
         db.close()
+
+
+@app.post("/download/auto-update", response_model=DownloadResponse, dependencies=PROTECTED)
+def auto_update_database(request: DownloadRequest):
+    """
+    Auto-update the database with recent matches from cricsheet.org.
+
+    This endpoint downloads recent matches (2, 7, or 30 days) and ingests them.
+    Recommended for keeping your database up to date.
+    """
+    if request.days not in [2, 7, 30]:
+        raise HTTPException(status_code=400, detail="Days must be 2, 7, or 30")
+
+    if request.format not in ["yaml", "json"]:
+        raise HTTPException(status_code=400, detail="Format must be 'yaml' or 'json'")
+
+    try:
+        downloader = CricsheetDownloader(app.state.db_path)
+        new_matches = downloader.auto_update(days=request.days, format=request.format)
+
+        # Get total matches count
+        db = _get_db()
+        try:
+            total_matches = db.conn.execute("SELECT COUNT(*) FROM matches").fetchone()[0]
+        finally:
+            db.close()
+
+        return DownloadResponse(
+            status="success",
+            new_matches=new_matches,
+            total_matches=total_matches,
+            message=f"Successfully downloaded and ingested {new_matches} new matches from the last {request.days} days"
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Download failed: {str(e)}")

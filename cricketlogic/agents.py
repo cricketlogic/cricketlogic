@@ -9,17 +9,46 @@ SAFE_QUERY_PATTERN = re.compile(r"^(select|with)\b", re.IGNORECASE)
 
 
 def configure_dspy_from_env():
-    """Configure DSPy LM if environment variables are set."""
+    """Configure DSPy LM if environment variables are set.
+
+    Supports both OpenAI and Anthropic (Claude) models:
+    - For Claude: set CRICKETLOGIC_DSPY_MODEL to a Claude model (e.g., 'claude-3-5-sonnet-20241022')
+    - For OpenAI: set CRICKETLOGIC_DSPY_MODEL to an OpenAI model (e.g., 'gpt-4')
+
+    Optionally set CRICKETLOGIC_DSPY_PROVIDER to 'anthropic' or 'openai' to override auto-detection.
+    """
     model = os.environ.get("CRICKETLOGIC_DSPY_MODEL")
     api_key = os.environ.get("CRICKETLOGIC_DSPY_API_KEY")
+    provider = os.environ.get("CRICKETLOGIC_DSPY_PROVIDER", "").lower()
+
     if not model or not api_key:
         return
-    openai_cls = getattr(dspy, "OpenAI", None)
-    if openai_cls is None:
-        print("DSPy OpenAI backend unavailable; skipping LM configuration")
-        return
+
+    # Auto-detect provider from model name if not explicitly set
+    if not provider:
+        if model.startswith("claude"):
+            provider = "anthropic"
+        elif model.startswith("gpt") or model.startswith("o1"):
+            provider = "openai"
+        else:
+            # Default to openai for backwards compatibility
+            provider = "openai"
+
     try:
-        dspy.settings.configure(lm=openai_cls(model=model, api_key=api_key))
+        if provider == "anthropic":
+            anthropic_cls = getattr(dspy, "Claude", None)
+            if anthropic_cls is None:
+                print("DSPy Claude backend unavailable; skipping LM configuration")
+                return
+            dspy.settings.configure(lm=anthropic_cls(model=model, api_key=api_key))
+            print(f"Configured DSPy with Claude model: {model}")
+        else:  # openai
+            openai_cls = getattr(dspy, "OpenAI", None)
+            if openai_cls is None:
+                print("DSPy OpenAI backend unavailable; skipping LM configuration")
+                return
+            dspy.settings.configure(lm=openai_cls(model=model, api_key=api_key))
+            print(f"Configured DSPy with OpenAI model: {model}")
     except Exception as exc:  # pragma: no cover - defensive logging
         print(f"Failed to configure DSPy LM: {exc}")
 

@@ -2,6 +2,7 @@ import argparse
 import os
 from cricketlogic.core import CricketDB
 from cricketlogic.agents import CricketQueryModule, ViewCreationModule
+from cricketlogic.downloader import CricsheetDownloader
 
 def main():
     parser = argparse.ArgumentParser(description="CricketLogic - DuckDB-based cricket data warehouse")
@@ -51,6 +52,35 @@ def main():
     show_view_parser = views_subparsers.add_parser("show", help="Show the definition of a view")
     show_view_parser.add_argument("name", help="Name of the view to show")
     
+    # Download command
+    download_parser = subparsers.add_parser("download", help="Download matches from cricsheet.org")
+    download_parser.add_argument("--db-path", default="cricket.duckdb", help="Path to DuckDB database file")
+    download_subparsers = download_parser.add_subparsers(dest="download_command", help="Download commands")
+
+    # Auto-update (recommended)
+    auto_update_parser = download_subparsers.add_parser("auto-update", help="Auto-update database with recent matches (recommended)")
+    auto_update_parser.add_argument("--days", type=int, default=7, choices=[2, 7, 30], help="Number of days to look back (default: 7)")
+    auto_update_parser.add_argument("--format", default="yaml", choices=["yaml", "json"], help="File format (default: yaml)")
+
+    # Download all matches
+    all_parser = download_subparsers.add_parser("all", help="Download all available matches")
+    all_parser.add_argument("--format", default="yaml", choices=["yaml", "json"], help="File format (default: yaml)")
+
+    # Download recent matches
+    recent_parser = download_subparsers.add_parser("recent", help="Download recently added matches")
+    recent_parser.add_argument("--days", type=int, default=7, choices=[2, 7, 30], help="Number of days to look back (default: 7)")
+    recent_parser.add_argument("--format", default="yaml", choices=["yaml", "json"], help="File format (default: yaml)")
+
+    # Download by match type
+    type_parser = download_subparsers.add_parser("by-type", help="Download matches by type (test, odi, t20, etc.)")
+    type_parser.add_argument("match_type", help="Match type (e.g., 'test', 'odi', 't20', 'itt20')")
+    type_parser.add_argument("--format", default="yaml", choices=["yaml", "json"], help="File format (default: yaml)")
+
+    # Download by competition
+    comp_parser = download_subparsers.add_parser("by-competition", help="Download matches by competition (ipl, bbl, psl, etc.)")
+    comp_parser.add_argument("competition", help="Competition identifier (e.g., 'ipl', 'bbl', 'psl')")
+    comp_parser.add_argument("--format", default="yaml", choices=["yaml", "json"], help="File format (default: yaml)")
+
     # Serve command
     serve_parser = subparsers.add_parser("serve", help="Start the web service API")
     serve_parser.add_argument("--host", default="127.0.0.1", help="Host to bind the server to")
@@ -58,7 +88,7 @@ def main():
     serve_parser.add_argument("--db-path", default="cricket.duckdb", help="Path to DuckDB database file")
     serve_parser.add_argument("--api-token", default=None, help="Bearer token required to access the API (can also be set via CRICKETLOGIC_API_TOKEN)")
     serve_parser.add_argument("--google-client-id", default=None, help="Google OAuth Client ID to verify ID tokens (can also be set via GOOGLE_CLIENT_ID)")
-    
+
     args = parser.parse_args()
     
     if args.command == "ingest":
@@ -134,7 +164,28 @@ def main():
                 views_parser.print_help()
         finally:
             db.close()
-    
+
+    elif args.command == "download":
+        downloader = CricsheetDownloader(args.db_path)
+
+        if args.download_command == "auto-update":
+            downloader.auto_update(days=args.days, format=args.format)
+
+        elif args.download_command == "all":
+            downloader.download_all_matches(format=args.format)
+
+        elif args.download_command == "recent":
+            downloader.download_recent_matches(days=args.days, format=args.format)
+
+        elif args.download_command == "by-type":
+            downloader.download_by_match_type(match_type=args.match_type, format=args.format)
+
+        elif args.download_command == "by-competition":
+            downloader.download_by_competition(competition=args.competition, format=args.format)
+
+        else:
+            download_parser.print_help()
+
     elif args.command == "serve":
         import uvicorn
         from cricketlogic.api import app as api_app
