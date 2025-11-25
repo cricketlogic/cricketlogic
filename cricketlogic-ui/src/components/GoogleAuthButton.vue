@@ -20,7 +20,7 @@
     </div>
   </div>
   <div v-else class="text-xs text-surface-500">
-    Set <code>VITE_GOOGLE_CLIENT_ID</code> to enable Google sign-in.
+    <span class="text-surface-400">Optional:</span> Set <code>VITE_GOOGLE_CLIENT_ID</code> for AI Agent features
   </div>
 </template>
 

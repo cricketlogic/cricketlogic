@@ -44,13 +44,17 @@ uv run cricketlogic download by-type t20
 uv run cricketlogic download by-competition ipl
 uv run cricketlogic download by-competition bbl
 
+# Download player registry (names, identifiers, external keys)
+uv run cricketlogic download registry
+
 # All download commands support --format yaml or --format json
 uv run cricketlogic download auto-update --format json --days 30
 ```
 
 **Recommended workflow:**
 1. Initial setup: `uv run cricketlogic download all` (one-time)
-2. Regular updates: `uv run cricketlogic download auto-update` (weekly)
+2. Download player registry: `uv run cricketlogic download registry` (one-time, then weekly)
+3. Regular updates: `uv run cricketlogic download auto-update` (weekly, includes registry by default)
 
 ### CLI
 
@@ -89,12 +93,29 @@ cricketlogic serve --host 0.0.0.0 --port 8000 --api-token "$CRICKETLOGIC_API_TOK
 
 ### Authentication
 
-CricketLogic supports two authentication modes for the API (all endpoints except `/health`):
+**Authentication is OPTIONAL** - only required for AI Agent features.
+
+Most API endpoints (queries, views, data exploration) work **without authentication**. Authentication is only required for:
+- `/ask` - Natural language query agent
+- `/views/natural-language` - Natural language view creation
+
+CricketLogic supports two authentication modes:
 
 1. **Static Bearer token** – provide `--api-token` (or set `CRICKETLOGIC_API_TOKEN`) when running `cricketlogic serve`, then send `Authorization: Bearer <token>` from your client. The UI can read this value via `VITE_API_TOKEN`.
-2. **Google Sign-In** – provide `--google-client-id` (or set `GOOGLE_CLIENT_ID`) with your OAuth client ID. The backend validates Google ID tokens and the UI can render a “Sign in with Google” button when `VITE_GOOGLE_CLIENT_ID` is defined. Once signed in, requests automatically attach the Google ID token.
+2. **Google Sign-In** – provide `--google-client-id` (or set `GOOGLE_CLIENT_ID`) with your OAuth client ID. The backend validates Google ID tokens and the UI can render a "Sign in with Google" button when `VITE_GOOGLE_CLIENT_ID` is defined. Once signed in, requests automatically attach the Google ID token.
 
 You may set both options simultaneously; Google tokens are preferred when present.
+
+**Quick Start (No Auth):**
+```bash
+# Start server without authentication
+uv run cricketlogic serve
+
+# All endpoints work except /ask and /views/natural-language
+curl http://localhost:8000/health
+curl http://localhost:8000/tables
+curl -X POST http://localhost:8000/query -d '{"sql": "SELECT * FROM matches LIMIT 5"}'
+```
 
 ### Python API
 
@@ -242,25 +263,27 @@ curl -X POST http://localhost:8000/views/natural-language \
 
 Once the web service is running, you can access the following endpoints:
 
-### Data Management
-- `GET /health` - Health check (public, no auth)
+### Data Management (No Auth Required)
+- `GET /health` - Health check
 - `POST /download/auto-update` - Auto-update database with recent matches from cricsheet.org
 
-### Schema & Metadata
+### Schema & Metadata (No Auth Required)
 - `GET /tables` - List all tables
 - `GET /schema/{table_name}` - Get schema for a specific table
 - `GET /info` - Get information about the data warehouse schema
 
-### Views
+### Views (No Auth Required)
 - `GET /views` - List all views
 - `GET /views/predefined` - List predefined views with descriptions
 - `POST /views` - Create a custom view
-- `POST /views/natural-language` - Create a view from natural language description
 - `GET /views/{view_name}` - Get the definition of a view
 
-### Queries
+### Queries (No Auth Required)
 - `POST /query` - Execute a SQL query
+
+### AI Agents (🔒 Authentication Required)
 - `POST /ask` - Ask a natural language question
+- `POST /views/natural-language` - Create a view from natural language description
 
 ### Example: Auto-update via API
 
@@ -270,6 +293,50 @@ curl -X POST http://localhost:8000/download/auto-update \
   -H "Content-Type: application/json" \
   -d '{"days": 7, "format": "yaml"}'
 ```
+
+## Player Registry Integration
+
+CricketLogic integrates with the [Cricsheet Player Registry](https://cricsheet.org/register/) to provide accurate player identification and name resolution.
+
+### Features
+
+- **17,550+ players** with unique identifiers
+- **8,766 name variations** for accurate matching
+- **12 external data sources** (ESPNcricinfo, CricketArchive, BCCI, etc.)
+- **Automatic name matching** links match data to registry
+
+### Database Tables
+
+- `player_registry` - Main registry with identifiers and external keys
+- `player_names` - All name variations for each player
+- `players` - Match participants with `registry_identifier` column linking to registry
+
+### Usage
+
+```python
+from cricketlogic import CricketDB
+
+db = CricketDB()
+
+# Query with registry information
+results = db.query("""
+    SELECT
+        p.name,
+        pr.unique_name,
+        pr.key_cricinfo,
+        COUNT(*) as matches_played
+    FROM players p
+    LEFT JOIN player_registry pr ON p.registry_identifier = pr.identifier
+    GROUP BY p.name, pr.unique_name, pr.key_cricinfo
+""")
+```
+
+### Matching Statistics
+
+After ingesting matches and downloading the registry, the system reports:
+- Total players in registry
+- Name variations available
+- Percentage of players matched to registry identifiers
 
 ## Important Features
 

@@ -86,10 +86,49 @@ class CricketDB:
                 player_id VARCHAR PRIMARY KEY,
                 name VARCHAR,
                 team VARCHAR,
-                role VARCHAR
+                role VARCHAR,
+                registry_identifier VARCHAR
             )
         """)
-        
+
+        # Player registry table (from cricsheet.org/register)
+        self.conn.execute("""
+            CREATE TABLE IF NOT EXISTS player_registry (
+                identifier VARCHAR PRIMARY KEY,
+                name VARCHAR,
+                unique_name VARCHAR,
+                key_bcci VARCHAR,
+                key_bcci_2 VARCHAR,
+                key_bigbash VARCHAR,
+                key_cricbuzz VARCHAR,
+                key_cricheroes VARCHAR,
+                key_crichq VARCHAR,
+                key_cricinfo VARCHAR,
+                key_cricinfo_2 VARCHAR,
+                key_cricinfo_3 VARCHAR,
+                key_cricingif VARCHAR,
+                key_cricketarchive VARCHAR,
+                key_cricketarchive_2 VARCHAR,
+                key_cricketworld VARCHAR,
+                key_nvplay VARCHAR,
+                key_nvplay_2 VARCHAR,
+                key_opta VARCHAR,
+                key_opta_2 VARCHAR,
+                key_pulse VARCHAR,
+                key_pulse_2 VARCHAR
+            )
+        """)
+
+        # Player name variations table (from cricsheet.org/register)
+        self.conn.execute("""
+            CREATE TABLE IF NOT EXISTS player_names (
+                identifier VARCHAR,
+                name VARCHAR,
+                PRIMARY KEY (identifier, name),
+                FOREIGN KEY (identifier) REFERENCES player_registry(identifier)
+            )
+        """)
+
         # Teams table
         self.conn.execute("""
             CREATE TABLE IF NOT EXISTS teams (
@@ -497,12 +536,107 @@ class CricketDB:
         
         return schema
     
+    def ingest_player_registry(self, people_csv_path: str, names_csv_path: str):
+        """
+        Ingest player registry data from cricsheet.org CSV files.
+
+        Args:
+            people_csv_path: Path to people.csv file
+            names_csv_path: Path to names.csv file
+        """
+        import csv
+
+        # Ingest people.csv
+        print(f"Ingesting player registry from {people_csv_path}...")
+        with open(people_csv_path, 'r', encoding='utf-8') as f:
+            reader = csv.DictReader(f)
+            count = 0
+            for row in reader:
+                # Convert empty strings to None for optional fields
+                for key in row:
+                    if row[key] == '':
+                        row[key] = None
+
+                self.conn.execute("""
+                    INSERT OR REPLACE INTO player_registry VALUES (
+                        $identifier, $name, $unique_name,
+                        $key_bcci, $key_bcci_2, $key_bigbash, $key_cricbuzz,
+                        $key_cricheroes, $key_crichq, $key_cricinfo,
+                        $key_cricinfo_2, $key_cricinfo_3, $key_cricingif,
+                        $key_cricketarchive, $key_cricketarchive_2,
+                        $key_cricketworld, $key_nvplay, $key_nvplay_2,
+                        $key_opta, $key_opta_2, $key_pulse, $key_pulse_2
+                    )
+                """, row)
+                count += 1
+
+            print(f"Ingested {count} players from registry")
+
+        # Ingest names.csv
+        print(f"Ingesting player name variations from {names_csv_path}...")
+        with open(names_csv_path, 'r', encoding='utf-8') as f:
+            reader = csv.DictReader(f)
+            count = 0
+            for row in reader:
+                self.conn.execute("""
+                    INSERT OR REPLACE INTO player_names VALUES (
+                        $identifier, $name
+                    )
+                """, row)
+                count += 1
+
+            print(f"Ingested {count} name variations")
+
+        # Update players table with registry identifiers where possible
+        self._link_players_to_registry()
+
+    def _link_players_to_registry(self):
+        """
+        Link existing players to registry identifiers by matching names.
+
+        This matches player names against the registry's unique_name field
+        and name variations.
+        """
+        print("Linking players to registry...")
+
+        # Try exact match on unique_name first
+        self.conn.execute("""
+            UPDATE players
+            SET registry_identifier = (
+                SELECT identifier
+                FROM player_registry
+                WHERE player_registry.unique_name = players.name
+                LIMIT 1
+            )
+            WHERE registry_identifier IS NULL
+        """)
+
+        # Try match on name variations
+        self.conn.execute("""
+            UPDATE players
+            SET registry_identifier = (
+                SELECT identifier
+                FROM player_names
+                WHERE player_names.name = players.name
+                LIMIT 1
+            )
+            WHERE registry_identifier IS NULL
+        """)
+
+        matched = self.conn.execute("""
+            SELECT COUNT(*) FROM players WHERE registry_identifier IS NOT NULL
+        """).fetchone()[0]
+
+        total = self.conn.execute("SELECT COUNT(*) FROM players").fetchone()[0]
+
+        print(f"Matched {matched}/{total} players to registry")
+
     def get_warehouse_info(self) -> str:
         """Get detailed information about the data warehouse for use by agents."""
         info = []
         info.append("Cricket Data Warehouse Schema:")
         info.append("==============================")
-        
+
         # Get table information
         tables = self.query("SHOW TABLES")
         for table_row in tables:

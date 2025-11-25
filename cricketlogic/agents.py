@@ -1,11 +1,9 @@
 import os
-import re
 
 import dspy
-from typing import List, Dict, Any, Tuple
+from typing import Tuple
 from cricketlogic.core import CricketDB
-
-SAFE_QUERY_PATTERN = re.compile(r"^(select|with)\b", re.IGNORECASE)
+from cricketlogic.utils import ensure_safe_select
 
 
 def configure_dspy_from_env():
@@ -51,17 +49,6 @@ def configure_dspy_from_env():
             print(f"Configured DSPy with OpenAI model: {model}")
     except Exception as exc:  # pragma: no cover - defensive logging
         print(f"Failed to configure DSPy LM: {exc}")
-
-
-def _ensure_safe_select(sql: str):
-    if not sql:
-        raise ValueError("SQL query cannot be empty")
-    normalized = sql.strip().rstrip(";")
-    if ";" in normalized:
-        raise ValueError("Only single SELECT statements are allowed")
-    leading = normalized.lstrip("(").strip()
-    if not SAFE_QUERY_PATTERN.match(leading):
-        raise ValueError("Only SELECT statements are allowed")
 
 
 def _suggest_query(question: str) -> Tuple[str, str]:
@@ -115,26 +102,6 @@ def _suggest_view(description: str) -> Tuple[str, str]:
 configure_dspy_from_env()
 
 
-class CricketDataRetriever(dspy.Retrieve):
-    """Custom retriever for cricket data warehouse."""
-    
-    def __init__(self, db_path: str):
-        super().__init__()
-        self.db_path = db_path
-    
-    def forward(self, query: str, k: int = 10) -> List[Dict[str, Any]]:
-        """Execute a SQL query against the cricket database."""
-        db = CricketDB(self.db_path)
-        try:
-            # For now, we'll assume the query is already a valid SQL query
-            # In a more advanced implementation, we would parse natural language to SQL
-            results = db.query(query)
-            # Convert results to list of dictionaries
-            return [{"result": str(row)} for row in results]
-        finally:
-            db.close()
-
-
 class CricketQuerySignature(dspy.Signature):
     """Signature for answering cricket queries based on data warehouse."""
     warehouse_info = dspy.InputField(desc="Detailed information about the cricket data warehouse schema and structure")
@@ -145,11 +112,10 @@ class CricketQuerySignature(dspy.Signature):
 
 class CricketQueryModule(dspy.Module):
     """Module for answering cricket queries using the data warehouse."""
-    
+
     def __init__(self, db_path: str):
         super().__init__()
         self.db_path = db_path
-        self.retriever = CricketDataRetriever(db_path)
         self.generate_answer = dspy.ChainOfThought(CricketQuerySignature)
     
     def forward(self, query: str):
@@ -172,8 +138,8 @@ class CricketQueryModule(dspy.Module):
         
         if not sql_query:
             generated_answer, sql_query = _suggest_query(query)
-        
-        _ensure_safe_select(sql_query)
+
+        ensure_safe_select(sql_query)
         
         # Execute the SQL query against the database
         db = CricketDB(self.db_path)
@@ -226,8 +192,8 @@ class ViewCreationModule(dspy.Module):
         
         if not view_name or not sql_query:
             view_name, sql_query = _suggest_view(description)
-        
-        _ensure_safe_select(sql_query)
+
+        ensure_safe_select(sql_query)
         
         # Validate the SQL query by attempting to create the view
         db = CricketDB(self.db_path)

@@ -2,15 +2,19 @@
 Cricsheet.org downloader module for automatically downloading and updating match data.
 """
 import os
+import shutil
 import tempfile
 import zipfile
 from pathlib import Path
-from typing import List, Optional
+from typing import Optional
+
 import requests
+
 from cricketlogic.core import CricketDB
 
 
 BASE_URL = "https://cricsheet.org/downloads"
+REGISTRY_BASE_URL = "https://cricsheet.org/register"
 
 
 class CricsheetDownloader:
@@ -136,13 +140,95 @@ class CricsheetDownloader:
         print(f"Downloading {competition} matches from {url}...")
         return self._download_and_ingest(url, temp_dir)
 
+    def download_player_registry(self) -> dict:
+        """
+        Download and ingest player registry data from cricsheet.org.
+
+        Downloads people.csv and names.csv from the player registry and
+        ingests them into the database.
+
+        Returns:
+            Dictionary with statistics about the ingestion
+        """
+        print("Downloading player registry from cricsheet.org...")
+
+        temp_dir = tempfile.mkdtemp(prefix="cricsheet_registry_")
+        temp_path = Path(temp_dir)
+
+        try:
+            # Download people.csv
+            people_url = f"{REGISTRY_BASE_URL}/people.csv"
+            people_path = temp_path / "people.csv"
+
+            print(f"Downloading {people_url}...")
+            response = self.session.get(people_url)
+            response.raise_for_status()
+
+            with open(people_path, 'wb') as f:
+                f.write(response.content)
+
+            print(f"Downloaded people.csv ({len(response.content)} bytes)")
+
+            # Download names.csv
+            names_url = f"{REGISTRY_BASE_URL}/names.csv"
+            names_path = temp_path / "names.csv"
+
+            print(f"Downloading {names_url}...")
+            response = self.session.get(names_url)
+            response.raise_for_status()
+
+            with open(names_path, 'wb') as f:
+                f.write(response.content)
+
+            print(f"Downloaded names.csv ({len(response.content)} bytes)")
+
+            # Ingest into database
+            db = CricketDB(self.db_path)
+            try:
+                db.ingest_player_registry(str(people_path), str(names_path))
+
+                # Get stats
+                registry_count = db.conn.execute(
+                    "SELECT COUNT(*) FROM player_registry"
+                ).fetchone()[0]
+                names_count = db.conn.execute(
+                    "SELECT COUNT(*) FROM player_names"
+                ).fetchone()[0]
+                matched_count = db.conn.execute(
+                    "SELECT COUNT(*) FROM players WHERE registry_identifier IS NOT NULL"
+                ).fetchone()[0]
+                total_players = db.conn.execute(
+                    "SELECT COUNT(*) FROM players"
+                ).fetchone()[0]
+
+                return {
+                    "registry_players": registry_count,
+                    "name_variations": names_count,
+                    "matched_players": matched_count,
+                    "total_players": total_players
+                }
+            finally:
+                db.close()
+
+        except requests.exceptions.RequestException as e:
+            print(f"Error downloading registry: {e}")
+            raise
+        except Exception as e:
+            print(f"Error ingesting registry: {e}")
+            raise
+        finally:
+            # Cleanup temp files
+            if temp_path.exists():
+                shutil.rmtree(temp_path, ignore_errors=True)
+
     def auto_update(
         self,
         days: int = 7,
-        format: str = "yaml"
+        format: str = "yaml",
+        include_registry: bool = True
     ) -> int:
         """
-        Automatically update the database with recent matches.
+        Automatically update the database with recent matches and player registry.
 
         This is the recommended method for keeping your database up to date.
         It downloads only recent matches to minimize bandwidth usage.
@@ -150,12 +236,24 @@ class CricsheetDownloader:
         Args:
             days: Number of days to look back (2, 7, or 30, default: 7)
             format: File format to download ('yaml' or 'json')
+            include_registry: Whether to update player registry (default: True)
 
         Returns:
             Number of new matches ingested
         """
         print(f"Auto-updating database with matches from last {days} days...")
-        return self.download_recent_matches(days=days, format=format)
+        new_matches = self.download_recent_matches(days=days, format=format)
+
+        if include_registry:
+            print("\nUpdating player registry...")
+            try:
+                stats = self.download_player_registry()
+                print(f"Registry updated: {stats['registry_players']} players, "
+                      f"{stats['matched_players']}/{stats['total_players']} matched")
+            except Exception as e:
+                print(f"Warning: Failed to update player registry: {e}")
+
+        return new_matches
 
     def _download_and_ingest(
         self,
@@ -244,44 +342,5 @@ class CricsheetDownloader:
             raise
         finally:
             # Cleanup temp files
-            import shutil
             if temp_path.exists():
                 shutil.rmtree(temp_path, ignore_errors=True)
-
-
-def download_all_matches(
-    db_path: str = "cricket.duckdb",
-    format: str = "yaml"
-) -> int:
-    """
-    Convenience function to download all matches.
-
-    Args:
-        db_path: Path to DuckDB database file
-        format: File format to download ('yaml' or 'json')
-
-    Returns:
-        Number of matches ingested
-    """
-    downloader = CricsheetDownloader(db_path)
-    return downloader.download_all_matches(format=format)
-
-
-def auto_update(
-    db_path: str = "cricket.duckdb",
-    days: int = 7,
-    format: str = "yaml"
-) -> int:
-    """
-    Convenience function to auto-update database with recent matches.
-
-    Args:
-        db_path: Path to DuckDB database file
-        days: Number of days to look back (2, 7, or 30)
-        format: File format to download ('yaml' or 'json')
-
-    Returns:
-        Number of new matches ingested
-    """
-    downloader = CricsheetDownloader(db_path)
-    return downloader.auto_update(days=days, format=format)

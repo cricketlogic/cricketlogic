@@ -48,7 +48,10 @@ export const useAuthStore = defineStore('auth', () => {
     if (typeof window === 'undefined') return
     const stored = localStorage.getItem(STORAGE_KEY)
     if (stored) {
+      console.log('Restoring auth token from localStorage')
       applyToken(stored)
+    } else {
+      console.log('No stored auth token found')
     }
   }
 

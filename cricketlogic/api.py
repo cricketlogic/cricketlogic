@@ -1,6 +1,5 @@
 from datetime import datetime
 import os
-import re
 import time
 from typing import Any, Dict, List
 
@@ -13,6 +12,7 @@ from google.auth.transport import requests as google_requests
 from cricketlogic.core import CricketDB
 from cricketlogic.agents import CricketQueryModule, ViewCreationModule
 from cricketlogic.downloader import CricsheetDownloader
+from cricketlogic.utils import ensure_safe_select
 
 app = FastAPI(title="CricketLogic API", description="API for the DuckDB-based cricket data warehouse")
 app.state.db_path = "cricket.duckdb"
@@ -100,7 +100,6 @@ class DownloadResponse(BaseModel):
     message: str
 
 
-SAFE_QUERY_PATTERN = re.compile(r"^(select|with)\b", re.IGNORECASE)
 security = HTTPBearer(auto_error=False)
 GOOGLE_AUTH_REQUEST = google_requests.Request()
 
@@ -119,16 +118,14 @@ def _format_query_results(result) -> tuple[List[str], List[Dict[str, Any]]]:
     return columns, formatted
 
 
-def _ensure_safe_select(sql: str):
-    statement = sql.strip()
-    if not statement:
-        raise HTTPException(status_code=400, detail="SQL query cannot be empty")
-    normalized = statement.rstrip(";")
-    if ";" in normalized:
-        raise HTTPException(status_code=400, detail="Only single SQL statements are allowed")
-    leading = normalized.lstrip("(").strip()
-    if not SAFE_QUERY_PATTERN.match(leading):
-        raise HTTPException(status_code=400, detail="Only SELECT statements are allowed for this endpoint")
+def _ensure_safe_select_http(sql: str):
+    """
+    Wrapper around ensure_safe_select that raises HTTPException instead of ValueError.
+    """
+    try:
+        ensure_safe_select(sql)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 def require_token(credentials: HTTPAuthorizationCredentials = Depends(security)):
@@ -163,10 +160,10 @@ def require_token(credentials: HTTPAuthorizationCredentials = Depends(security))
 PROTECTED = [Depends(require_token)]
 
 
-@app.post("/query", response_model=QueryResponse, dependencies=PROTECTED)
+@app.post("/query", response_model=QueryResponse)
 def query_database(query: QueryRequest):
-    """Execute a SQL query against the cricket database."""
-    _ensure_safe_select(query.sql)
+    """Execute a SQL query against the cricket database (no auth required)."""
+    _ensure_safe_select_http(query.sql)
     db = _get_db()
     try:
         start = time.perf_counter()
@@ -216,9 +213,9 @@ def health_check():
     return HealthResponse(status="ok", timestamp=datetime.utcnow().isoformat() + "Z")
 
 
-@app.get("/tables", response_model=TableListResponse, dependencies=PROTECTED)
+@app.get("/tables", response_model=TableListResponse)
 def list_tables():
-    """List all tables in the database."""
+    """List all tables in the database (no auth required)."""
     db = _get_db()
     try:
         tables = db.get_tables()
@@ -227,9 +224,9 @@ def list_tables():
         db.close()
 
 
-@app.get("/schema/{table_name}", response_model=TableSchemaResponse, dependencies=PROTECTED)
+@app.get("/schema/{table_name}", response_model=TableSchemaResponse)
 def get_table_schema(table_name: str):
-    """Get the schema of a specific table."""
+    """Get the schema of a specific table (no auth required)."""
     db = _get_db()
     try:
         schema = db.describe_table(table_name)
@@ -240,9 +237,9 @@ def get_table_schema(table_name: str):
         db.close()
 
 
-@app.get("/info", response_model=WarehouseInfoResponse, dependencies=PROTECTED)
+@app.get("/info", response_model=WarehouseInfoResponse)
 def get_warehouse_info():
-    """Get information about the data warehouse schema."""
+    """Get information about the data warehouse schema (no auth required)."""
     db = _get_db()
     try:
         tables = db.get_tables()
@@ -263,9 +260,9 @@ def get_warehouse_info():
         db.close()
 
 
-@app.get("/views", response_model=ViewListResponse, dependencies=PROTECTED)
+@app.get("/views", response_model=ViewListResponse)
 def list_views():
-    """List all views in the database."""
+    """List all views in the database (no auth required)."""
     db = _get_db()
     try:
         views = db.list_views()
@@ -276,9 +273,9 @@ def list_views():
         db.close()
 
 
-@app.get("/views/predefined", dependencies=PROTECTED)
+@app.get("/views/predefined")
 def list_predefined_views():
-    """List predefined views with descriptions."""
+    """List predefined views with descriptions (no auth required)."""
     return {
         "views": [
             {
@@ -310,10 +307,10 @@ def list_predefined_views():
     }
 
 
-@app.post("/views", dependencies=PROTECTED)
+@app.post("/views")
 def create_view(view: ViewCreateRequest):
-    """Create a custom view in the database."""
-    _ensure_safe_select(view.sql)
+    """Create a custom view in the database (no auth required)."""
+    _ensure_safe_select_http(view.sql)
     db = _get_db()
     try:
         db.create_custom_view(view.name, view.sql)
@@ -337,9 +334,9 @@ def create_view_natural_language(view: NaturalLanguageViewRequest):
     )
 
 
-@app.get("/views/{view_name}", response_model=ViewDefinitionResponse, dependencies=PROTECTED)
+@app.get("/views/{view_name}", response_model=ViewDefinitionResponse)
 def get_view_definition(view_name: str):
-    """Get the SQL definition of a view."""
+    """Get the SQL definition of a view (no auth required)."""
     db = _get_db()
     try:
         definition = db.get_view_definition(view_name)
@@ -354,13 +351,13 @@ def get_view_definition(view_name: str):
         db.close()
 
 
-@app.post("/download/auto-update", response_model=DownloadResponse, dependencies=PROTECTED)
+@app.post("/download/auto-update", response_model=DownloadResponse)
 def auto_update_database(request: DownloadRequest):
     """
     Auto-update the database with recent matches from cricsheet.org.
 
     This endpoint downloads recent matches (2, 7, or 30 days) and ingests them.
-    Recommended for keeping your database up to date.
+    Recommended for keeping your database up to date (no auth required).
     """
     if request.days not in [2, 7, 30]:
         raise HTTPException(status_code=400, detail="Days must be 2, 7, or 30")

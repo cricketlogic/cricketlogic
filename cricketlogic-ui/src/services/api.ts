@@ -19,13 +19,28 @@ const api = axios.create({
 // Request interceptor
 api.interceptors.request.use(
   (config) => {
-    // You can add auth tokens here if needed
     console.log(`API Request: ${config.method?.toUpperCase()} ${config.url}`)
-    const bearer = API_TOKEN || dynamicToken
+
+    // Priority: dynamicToken (Google ID token) > API_TOKEN (static token) > localStorage
+    let bearer = dynamicToken || API_TOKEN
+
+    // Fallback: check localStorage directly in case token wasn't loaded yet
+    if (!bearer && typeof window !== 'undefined') {
+      const stored = localStorage.getItem('cricketlogic_id_token')
+      if (stored) {
+        bearer = stored
+        dynamicToken = stored // Update dynamicToken for future requests
+      }
+    }
+
     if (bearer) {
       config.headers = config.headers || {}
       config.headers.Authorization = `Bearer ${bearer}`
+      console.log('Auth token attached to request')
+    } else {
+      console.log('No auth token available')
     }
+
     return config
   },
   (error) => {

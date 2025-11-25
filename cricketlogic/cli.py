@@ -81,6 +81,9 @@ def main():
     comp_parser.add_argument("competition", help="Competition identifier (e.g., 'ipl', 'bbl', 'psl')")
     comp_parser.add_argument("--format", default="yaml", choices=["yaml", "json"], help="File format (default: yaml)")
 
+    # Download player registry
+    registry_parser = download_subparsers.add_parser("registry", help="Download player registry data")
+
     # Serve command
     serve_parser = subparsers.add_parser("serve", help="Start the web service API")
     serve_parser.add_argument("--host", default="127.0.0.1", help="Host to bind the server to")
@@ -182,6 +185,13 @@ def main():
 
         elif args.download_command == "by-competition":
             downloader.download_by_competition(competition=args.competition, format=args.format)
+
+        elif args.download_command == "registry":
+            stats = downloader.download_player_registry()
+            print(f"\nRegistry Statistics:")
+            print(f"  Players in registry: {stats['registry_players']}")
+            print(f"  Name variations: {stats['name_variations']}")
+            print(f"  Matched players: {stats['matched_players']}/{stats['total_players']}")
 
         else:
             download_parser.print_help()

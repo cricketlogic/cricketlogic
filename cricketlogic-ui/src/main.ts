@@ -13,6 +13,7 @@ const pinia = createPinia()
 app.use(pinia)
 app.use(router)
 
+// Initialize auth BEFORE mounting app to ensure token is available for all API calls
 const authStore = useAuthStore()
 authStore.initialize()
 

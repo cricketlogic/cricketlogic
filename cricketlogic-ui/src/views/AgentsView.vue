@@ -5,7 +5,10 @@
       <div class="flex items-center justify-between">
         <div>
           <h1 class="text-2xl font-bold text-surface-900 dark:text-surface-100">AI Agents</h1>
-          <p class="text-surface-600 dark:text-surface-400 mt-1">Ask questions in natural language and create custom views</p>
+          <p class="text-surface-600 dark:text-surface-400 mt-1">
+            Ask questions in natural language and create custom views
+            <span class="text-warning-600 dark:text-warning-400 ml-2">⚠️ Authentication required</span>
+          </p>
         </div>
         <div class="flex space-x-2">
           <button
