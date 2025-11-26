@@ -4,7 +4,7 @@ import DashboardLayout from './components/DashboardLayout.vue'
 </script>
 
 <template>
-  <div class="min-h-screen bg-surface-50 dark:bg-surface-900">
+  <div class="min-h-screen">
     <DashboardLayout>
       <RouterView />
     </DashboardLayout>

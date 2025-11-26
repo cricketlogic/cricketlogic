@@ -66,6 +66,8 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  const clientId = ref(CLIENT_ID)
+
   return {
     idToken,
     profile,
@@ -73,6 +75,6 @@ export const useAuthStore = defineStore('auth', () => {
     initialize,
     handleCredential,
     signOut,
-    clientId: CLIENT_ID
+    clientId
   }
 })

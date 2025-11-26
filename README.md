@@ -2,6 +2,24 @@
 
 CricketLogic is a Python library for ingesting and analyzing cricket match data from YAML files (Cricsheet format) using DuckDB as the data warehouse backend.
 
+## 🚀 Quick Start (30 seconds)
+
+```bash
+# 1. Clone and setup
+git clone https://github.com/yourusername/cricketlogic.git
+cd cricketlogic
+
+# 2. Complete setup + download sample data
+make setup-fresh
+
+# 3. Start development servers
+make dev
+
+# 4. Open http://localhost:5173 in your browser
+```
+
+That's it! The UI will be running with sample data. No authentication needed for exploring data.
+
 ## Features
 
 - Efficient ingestion of Cricsheet YAML files into DuckDB
@@ -14,10 +32,57 @@ CricketLogic is a Python library for ingesting and analyzing cricket match data 
 - Web service API for programmatic access
 - Schema-optimized for cricket analytics
 
-## Installation
+## Quick Start with Makefile
+
+CricketLogic includes a Makefile for easy development setup:
 
 ```bash
-pip install cricketlogic
+# Complete fresh setup (installs everything, downloads sample data)
+make setup-fresh
+
+# Start development servers (backend + frontend)
+make dev
+
+# Or run individually
+make dev-backend   # Backend only (port 8000)
+make dev-frontend  # Frontend only (port 5173)
+```
+
+### Common Makefile Commands
+
+```bash
+# Installation
+make install              # Install all dependencies
+make install-backend      # Backend only
+make install-frontend     # Frontend only
+
+# Development
+make dev                  # Run both servers
+make info                 # Show environment info
+
+# Data Management
+make data-sample          # Download recent matches (7 days)
+make data-full            # Download all matches (20k+)
+make data-update          # Update with recent matches
+make data-registry        # Download player registry
+
+# Code Quality
+make test                 # Run tests
+make lint                 # Lint code
+make format               # Format code
+
+# Help
+make help                 # Show all commands
+```
+
+## Manual Installation
+
+```bash
+# Backend
+uv sync
+
+# Frontend
+cd cricketlogic-ui && npm install
 ```
 
 ## Usage

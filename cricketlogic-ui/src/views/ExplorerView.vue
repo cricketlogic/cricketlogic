@@ -1,11 +1,11 @@
 <template>
   <div class="space-y-6">
     <!-- Query Builder Header -->
-    <div class="bg-white dark:bg-surface-800 rounded-lg border border-surface-200 dark:border-surface-700 p-6">
+    <div class="explorer-card p-6">
       <div class="flex items-center justify-between">
         <div>
-          <h1 class="text-2xl font-bold text-surface-900 dark:text-surface-100">Data Explorer</h1>
-          <p class="text-surface-600 dark:text-surface-400 mt-1">Query and explore cricket data with SQL</p>
+          <h1 class="text-2xl font-bold card-title">Data Explorer</h1>
+          <p class="card-subtitle mt-1">Query and explore cricket data with SQL</p>
         </div>
         <div class="flex space-x-2">
           <button
@@ -27,17 +27,17 @@
     </div>
 
     <!-- Schema Information Panel -->
-    <div v-if="showSchemaInfo" class="bg-white dark:bg-surface-800 rounded-lg border border-surface-200 dark:border-surface-700">
-      <div class="p-6 border-b border-surface-200 dark:border-surface-700">
-        <h3 class="text-lg font-semibold">Database Schema</h3>
+    <div v-if="showSchemaInfo" class="explorer-card">
+      <div class="p-6 border-b card-border">
+        <h3 class="text-lg font-semibold card-title">Database Schema</h3>
       </div>
       <div class="p-6">
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          <div v-for="table in schemaInfo" :key="table.name" class="border border-surface-200 dark:border-surface-700 rounded-lg p-4">
-            <h4 class="font-semibold text-surface-900 dark:text-surface-100 mb-2">{{ table.name }}</h4>
-            <p class="text-sm text-surface-600 dark:text-surface-400 mb-3">{{ table.description }}</p>
+          <div v-for="table in schemaInfo" :key="table.name" class="schema-table-card">
+            <h4 class="font-semibold card-title mb-2">{{ table.name }}</h4>
+            <p class="text-sm card-subtitle mb-3">{{ table.description }}</p>
             <div class="space-y-1">
-              <div v-for="column in table.columns" :key="column" class="text-xs font-mono bg-surface-100 dark:bg-surface-700 px-2 py-1 rounded">
+              <div v-for="column in table.columns" :key="column" class="column-tag">
                 {{ column }}
               </div>
             </div>
@@ -50,10 +50,10 @@
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
       <!-- Query Editor -->
       <div class="lg:col-span-2 space-y-4">
-        <div class="bg-white dark:bg-surface-800 rounded-lg border border-surface-200 dark:border-surface-700">
-          <div class="p-4 border-b border-surface-200 dark:border-surface-700">
+        <div class="explorer-card">
+          <div class="p-4 border-b card-border">
             <div class="flex items-center justify-between">
-              <h3 class="font-semibold">SQL Query</h3>
+              <h3 class="font-semibold card-title">SQL Query</h3>
               <div class="flex space-x-2">
                 <button
                   @click="formatQuery"
@@ -77,48 +77,48 @@
             <textarea
               v-model="sqlQuery"
               rows="8"
-              class="w-full p-3 border border-surface-300 dark:border-surface-600 rounded-lg font-mono text-sm resize-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              class="sql-textarea"
               placeholder="Enter your SQL query here..."
             ></textarea>
           </div>
         </div>
 
         <!-- Query Results -->
-        <div class="bg-white dark:bg-surface-800 rounded-lg border border-surface-200 dark:border-surface-700">
-          <div class="p-4 border-b border-surface-200 dark:border-surface-700">
+        <div class="explorer-card">
+          <div class="p-4 border-b card-border">
             <div class="flex items-center justify-between">
-              <h3 class="font-semibold">Results</h3>
-              <div v-if="queryResults.length > 0" class="text-sm text-surface-600 dark:text-surface-400">
+              <h3 class="font-semibold card-title">Results</h3>
+              <div v-if="queryResults.length > 0" class="text-sm card-subtitle">
                 {{ queryResults.length }} rows • {{ executionTime }}ms
               </div>
             </div>
           </div>
           <div class="p-4">
-            <div v-if="isExecuting" class="flex items-center justify-center py-8">
-              <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-500"></div>
+            <div v-if="isExecuting" class="flex items-center justify-center py-8 card-title">
+              <div class="animate-spin rounded-full h-8 w-8 border-b-2" style="border-color: #10b981;"></div>
               <span class="ml-2">Executing query...</span>
             </div>
 
-            <div v-else-if="queryError" class="bg-error-100 dark:bg-error-900 border border-error-300 dark:border-error-700 rounded-lg p-4">
+            <div v-else-if="queryError" class="error-box">
               <div class="flex items-center">
-                <ExclamationTriangleIcon class="w-5 h-5 text-error-600 dark:text-error-400 mr-2" />
-                <span class="font-semibold text-error-800 dark:text-error-200">Query Error</span>
+                <ExclamationTriangleIcon class="w-5 h-5 mr-2" style="color: #dc2626;" />
+                <span class="font-semibold" style="color: #991b1b;">Query Error</span>
               </div>
-              <pre class="mt-2 text-sm text-error-700 dark:text-error-300">{{ queryError }}</pre>
+              <pre class="mt-2 text-sm" style="color: #b91c1c;">{{ queryError }}</pre>
             </div>
 
             <div v-else-if="queryResults.length > 0" class="overflow-x-auto">
-              <table class="w-full text-sm">
+              <table class="results-table">
                 <thead>
-                  <tr class="border-b border-surface-200 dark:border-surface-700">
-                    <th v-for="column in queryColumns" :key="column" class="text-left py-2 px-3 font-semibold">
+                  <tr>
+                    <th v-for="column in queryColumns" :key="column">
                       {{ column }}
                     </th>
                   </tr>
                 </thead>
                 <tbody>
-                  <tr v-for="(row, index) in paginatedResults" :key="index" class="border-b border-surface-100 dark:border-surface-700 hover:bg-surface-50 dark:hover:bg-surface-700">
-                    <td v-for="column in queryColumns" :key="column" class="py-2 px-3">
+                  <tr v-for="(row, index) in paginatedResults" :key="index">
+                    <td v-for="column in queryColumns" :key="column">
                       {{ row[column] }}
                     </td>
                   </tr>
@@ -126,8 +126,8 @@
               </table>
 
               <!-- Pagination -->
-              <div v-if="queryResults.length > pageSize" class="flex items-center justify-between mt-4 pt-4 border-t border-surface-200 dark:border-surface-700">
-                <div class="text-sm text-surface-600 dark:text-surface-400">
+              <div v-if="queryResults.length > pageSize" class="pagination-bar">
+                <div class="text-sm card-subtitle">
                   Showing {{ (currentPage - 1) * pageSize + 1 }} to {{ Math.min(currentPage * pageSize, queryResults.length) }} of {{ queryResults.length }} results
                 </div>
                 <div class="flex space-x-2">
@@ -149,7 +149,7 @@
               </div>
             </div>
 
-            <div v-else class="text-center py-8 text-surface-500 dark:text-surface-400">
+            <div v-else class="text-center py-8 card-subtitle">
               No query executed yet. Enter a SQL query above and click Execute.
             </div>
           </div>
@@ -159,9 +159,9 @@
       <!-- Sidebar with predefined views and sample queries -->
       <div class="space-y-4">
         <!-- Predefined Views -->
-        <div class="bg-white dark:bg-surface-800 rounded-lg border border-surface-200 dark:border-surface-700">
-          <div class="p-4 border-b border-surface-200 dark:border-surface-700">
-            <h3 class="font-semibold">Predefined Views</h3>
+        <div class="explorer-card">
+          <div class="p-4 border-b card-border">
+            <h3 class="font-semibold card-title">Predefined Views</h3>
           </div>
           <div class="p-4">
             <div class="space-y-2">
@@ -169,19 +169,19 @@
                 v-for="view in predefinedViews"
                 :key="view.name"
                 @click="selectView(view)"
-                class="w-full text-left p-3 rounded-lg border border-surface-200 dark:border-surface-700 hover:bg-surface-50 dark:hover:bg-surface-700 transition-colors"
+                class="sidebar-button"
               >
-                <div class="font-medium">{{ view.name }}</div>
-                <div class="text-sm text-surface-600 dark:text-surface-400">{{ view.description }}</div>
+                <div class="font-medium card-title">{{ view.name }}</div>
+                <div class="text-sm card-subtitle">{{ view.description }}</div>
               </button>
             </div>
           </div>
         </div>
 
         <!-- Sample Queries -->
-        <div class="bg-white dark:bg-surface-800 rounded-lg border border-surface-200 dark:border-surface-700">
-          <div class="p-4 border-b border-surface-200 dark:border-surface-700">
-            <h3 class="font-semibold">Sample Queries</h3>
+        <div class="explorer-card">
+          <div class="p-4 border-b card-border">
+            <h3 class="font-semibold card-title">Sample Queries</h3>
           </div>
           <div class="p-4">
             <div class="space-y-2">
@@ -189,10 +189,10 @@
                 v-for="sample in sampleQueries"
                 :key="sample.title"
                 @click="loadSampleQuery(sample.query)"
-                class="w-full text-left p-3 rounded-lg border border-surface-200 dark:border-surface-700 hover:bg-surface-50 dark:hover:bg-surface-700 transition-colors"
+                class="sidebar-button"
               >
-                <div class="font-medium text-sm">{{ sample.title }}</div>
-                <div class="text-xs text-surface-600 dark:text-surface-400 mt-1">{{ sample.description }}</div>
+                <div class="font-medium text-sm card-title">{{ sample.title }}</div>
+                <div class="text-xs card-subtitle mt-1">{{ sample.description }}</div>
               </button>
             </div>
           </div>
@@ -417,3 +417,118 @@ onMounted(() => {
   loadSchemaData()
 })
 </script>
+
+<style scoped>
+.explorer-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-default);
+  border-radius: 0.75rem;
+}
+
+.card-title {
+  color: var(--text-primary);
+}
+
+.card-subtitle {
+  color: var(--text-muted);
+}
+
+.card-border {
+  border-color: var(--border-default);
+}
+
+.schema-table-card {
+  border: 1px solid var(--border-default);
+  border-radius: 0.5rem;
+  padding: 1rem;
+}
+
+.column-tag {
+  font-size: 0.75rem;
+  font-family: ui-monospace, monospace;
+  background-color: var(--bg-muted);
+  color: var(--text-primary);
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.25rem;
+}
+
+.sql-textarea {
+  width: 100%;
+  padding: 0.75rem;
+  border: 1px solid var(--border-default);
+  border-radius: 0.5rem;
+  font-family: ui-monospace, monospace;
+  font-size: 0.875rem;
+  resize: none;
+  background-color: var(--bg-card);
+  color: var(--text-primary);
+}
+
+.sql-textarea:focus {
+  outline: none;
+  border-color: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
+}
+
+.error-box {
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 0.5rem;
+  padding: 1rem;
+}
+
+:global(.dark) .error-box {
+  background-color: #450a0a;
+  border-color: #7f1d1d;
+}
+
+.results-table {
+  width: 100%;
+  font-size: 0.875rem;
+}
+
+.results-table thead {
+  background-color: var(--bg-muted);
+}
+
+.results-table th {
+  text-align: left;
+  padding: 0.5rem 0.75rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  border-bottom: 1px solid var(--border-default);
+}
+
+.results-table td {
+  padding: 0.5rem 0.75rem;
+  color: var(--text-primary);
+  border-bottom: 1px solid var(--border-muted);
+}
+
+.results-table tbody tr:hover {
+  background-color: var(--bg-muted);
+}
+
+.pagination-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-default);
+}
+
+.sidebar-button {
+  width: 100%;
+  text-align: left;
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border-default);
+  background-color: transparent;
+  transition: background-color 0.15s ease;
+}
+
+.sidebar-button:hover {
+  background-color: var(--bg-muted);
+}
+</style>

@@ -4,6 +4,7 @@ import time
 from typing import Any, Dict, List
 
 from fastapi import Depends, FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from google.oauth2 import id_token as google_id_token
@@ -18,6 +19,20 @@ app = FastAPI(title="CricketLogic API", description="API for the DuckDB-based cr
 app.state.db_path = "cricket.duckdb"
 app.state.api_token = os.environ.get("CRICKETLOGIC_API_TOKEN")
 app.state.google_client_id = os.environ.get("GOOGLE_CLIENT_ID")
+
+# CORS configuration for frontend development
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://localhost:5174",
+        "http://localhost:5175",
+        "http://localhost:5176",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 class QueryRequest(BaseModel):
