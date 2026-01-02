@@ -1,0 +1,84 @@
+site_name: CricketLogic Documentation
+site_description: A DuckDB-based cricket data warehouse for ingesting and analyzing Cricsheet data
+site_author: Dipankar Sarkar
+repo_url: https://github.com/dipankar/cricketlogic
+repo_name: cricketlogic
+
+theme:
+  name: material
+  palette:
+    - scheme: default
+      primary: green
+      accent: light green
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - scheme: slate
+      primary: green
+      accent: light green
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  features:
+    - navigation.instant
+    - navigation.tracking
+    - navigation.sections
+    - navigation.expand
+    - navigation.top
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.tabs.link
+  icon:
+    repo: fontawesome/brands/github
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          options:
+            show_source: true
+            show_root_heading: true
+
+markdown_extensions:
+  - pymdownx.highlight:
+      anchor_linenums: true
+      line_spans: __span
+      pygments_lang_class: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - admonition
+  - pymdownx.details
+  - tables
+  - toc:
+      permalink: true
+
+nav:
+  - Home: index.md
+  - Getting Started:
+      - Quick Start: getting-started/quickstart.md
+      - Installation: getting-started/installation.md
+      - Configuration: getting-started/configuration.md
+  - User Guide:
+      - Downloading Data: user-guide/downloading-data.md
+      - Querying Data: user-guide/querying-data.md
+      - Working with Views: user-guide/views.md
+      - Natural Language Queries: user-guide/natural-language.md
+  - Reference:
+      - CLI Reference: reference/cli.md
+      - Python API: reference/python-api.md
+      - REST API: reference/rest-api.md
+      - Data Model: reference/data-model.md
+  - Advanced:
+      - Player Registry: advanced/player-registry.md
+      - Authentication: advanced/authentication.md
+      - Fantasy Points: advanced/fantasy-points.md
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/dipankar/cricketlogic
