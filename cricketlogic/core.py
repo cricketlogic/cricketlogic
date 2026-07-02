@@ -416,11 +416,12 @@ class CricketDB:
                     'player_id': f"{team_name}_{player_name}",
                     'name': player_name,
                     'team': team_name,
-                    'role': None
+                    'role': None,
+                    'registry_identifier': None
                 }
                 self.conn.execute("""
                     INSERT OR IGNORE INTO players VALUES (
-                        $player_id, $name, $team, $role
+                        $player_id, $name, $team, $role, $registry_identifier
                     )
                 """, player_record)
         
@@ -461,7 +462,7 @@ class CricketDB:
                 
                 delivery_info = delivery_data[key]
                 
-                delivery_id = f"{inning_id}_{over}_{ball}"
+                delivery_id = f"{inning_id}_{delivery_idx}"
                 
                 delivery_record = {
                     'delivery_id': delivery_id,

@@ -6,7 +6,7 @@ CricketLogic is a Python library for ingesting and analyzing cricket match data 
 
 ```bash
 # 1. Clone and setup
-git clone https://github.com/yourusername/cricketlogic.git
+git clone https://github.com/cricketlogic/cricketlogic.git
 cd cricketlogic
 
 # 2. Complete setup + download sample data
