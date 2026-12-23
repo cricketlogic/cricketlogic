@@ -1,4 +1,5 @@
 from datetime import datetime
+import hmac
 import os
 import time
 from typing import Any, Dict, List
@@ -20,18 +21,30 @@ app.state.db_path = "cricket.duckdb"
 app.state.api_token = os.environ.get("CRICKETLOGIC_API_TOKEN")
 app.state.google_client_id = os.environ.get("GOOGLE_CLIENT_ID")
 
-# CORS configuration for frontend development
+DEFAULT_CORS_ORIGINS = [
+    "http://localhost:5173",
+    "http://localhost:5174",
+    "http://localhost:5175",
+    "http://localhost:5176",
+]
+
+
+def cors_origins_from_env() -> List[str]:
+    """Allowed browser origins: CRICKETLOGIC_CORS_ORIGINS (comma-separated) or the dev defaults."""
+    raw = os.environ.get("CRICKETLOGIC_CORS_ORIGINS")
+    if raw is None:
+        return list(DEFAULT_CORS_ORIGINS)
+    return [origin.strip() for origin in raw.split(",") if origin.strip() and origin.strip() != "*"]
+
+
+# CORS: an explicit list of origins. The API authenticates with a bearer token
+# in the Authorization header, not cookies, so credentials are not allowed.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://localhost:5174",
-        "http://localhost:5175",
-        "http://localhost:5176",
-    ],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=cors_origins_from_env(),
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 
@@ -123,6 +136,18 @@ def _get_db() -> CricketDB:
     return CricketDB(app.state.db_path)
 
 
+def _get_query_db() -> CricketDB:
+    """Open the database for running caller-supplied SQL.
+
+    External access (reading files or URLs with read_csv, read_parquet, etc.,
+    and installing or loading extensions) is switched off for the connection.
+    DuckDB does not allow switching it back on.
+    """
+    db = _get_db()
+    db.disable_external_access()
+    return db
+
+
 def _format_query_results(result) -> tuple[List[str], List[Dict[str, Any]]]:
     columns = [col[0] for col in (result.description or [])]
     rows = result.fetchall()
@@ -166,7 +191,7 @@ def require_token(credentials: HTTPAuthorizationCredentials = Depends(security))
     if static_token:
         if not credentials or credentials.scheme.lower() != "bearer":
             raise HTTPException(status_code=401, detail="Bearer token required")
-        if credentials.credentials != static_token:
+        if not hmac.compare_digest(credentials.credentials.encode(), static_token.encode()):
             raise HTTPException(status_code=401, detail="Invalid API token")
         return {"token": static_token}
     raise HTTPException(status_code=503, detail="Authentication is not configured")
@@ -175,11 +200,11 @@ def require_token(credentials: HTTPAuthorizationCredentials = Depends(security))
 PROTECTED = [Depends(require_token)]
 
 
-@app.post("/query", response_model=QueryResponse)
+@app.post("/query", response_model=QueryResponse, dependencies=PROTECTED)
 def query_database(query: QueryRequest):
-    """Execute a SQL query against the cricket database (no auth required)."""
+    """Execute a SQL query against the cricket database."""
     _ensure_safe_select_http(query.sql)
-    db = _get_db()
+    db = _get_query_db()
     try:
         start = time.perf_counter()
         result = db.conn.execute(query.sql)
@@ -200,7 +225,7 @@ def query_database(query: QueryRequest):
 @app.post("/ask", response_model=NaturalLanguageQueryResponse, dependencies=PROTECTED)
 def ask_question(query: NaturalLanguageQueryRequest):
     """Ask a natural language question about the cricket data."""
-    db = _get_db()
+    db = _get_query_db()
     try:
         query_module = CricketQueryModule(app.state.db_path)
         result = query_module.forward(query.question)
@@ -322,11 +347,11 @@ def list_predefined_views():
     }
 
 
-@app.post("/views")
+@app.post("/views", dependencies=PROTECTED)
 def create_view(view: ViewCreateRequest):
-    """Create a custom view in the database (no auth required)."""
+    """Create a custom view in the database."""
     _ensure_safe_select_http(view.sql)
-    db = _get_db()
+    db = _get_query_db()
     try:
         db.create_custom_view(view.name, view.sql)
         return {"message": f"View '{view.name}' created successfully"}
@@ -366,13 +391,13 @@ def get_view_definition(view_name: str):
         db.close()
 
 
-@app.post("/download/auto-update", response_model=DownloadResponse)
+@app.post("/download/auto-update", response_model=DownloadResponse, dependencies=PROTECTED)
 def auto_update_database(request: DownloadRequest):
     """
     Auto-update the database with recent matches from cricsheet.org.
 
     This endpoint downloads recent matches (2, 7, or 30 days) and ingests them.
-    Recommended for keeping your database up to date (no auth required).
+    Recommended for keeping your database up to date.
     """
     if request.days not in [2, 7, 30]:
         raise HTTPException(status_code=400, detail="Days must be 2, 7, or 30")
