@@ -144,6 +144,7 @@ class CricketQueryModule(dspy.Module):
         # Execute the SQL query against the database
         db = CricketDB(self.db_path)
         try:
+            db.disable_external_access()
             sql_results = db.query(sql_query)
         finally:
             db.close()
@@ -198,6 +199,7 @@ class ViewCreationModule(dspy.Module):
         # Validate the SQL query by attempting to create the view
         db = CricketDB(self.db_path)
         try:
+            db.disable_external_access()
             # Try to create the view to validate the SQL
             db.create_custom_view(view_name, sql_query)
             validation_result = "Valid"
