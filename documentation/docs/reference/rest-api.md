@@ -10,13 +10,16 @@ http://localhost:8000
 
 ## Authentication
 
-Most endpoints work **without authentication**. Only AI-powered endpoints require authentication:
+Endpoints that run SQL, change data or call the AI agents require a bearer token:
 
 | Endpoint | Authentication |
 |----------|----------------|
+| `POST /query` | Required |
+| `POST /views` | Required |
+| `POST /download/auto-update` | Required |
 | `/ask` | Required |
 | `/views/natural-language` | Required |
-| All other endpoints | Not required |
+| All other (read-only) endpoints | Not required |
 
 ### Bearer Token
 
@@ -414,12 +417,17 @@ All endpoints may return error responses:
 
 ## CORS
 
-The API allows cross-origin requests from:
+By default the API allows cross-origin requests from:
 
 - `http://localhost:5173`
 - `http://localhost:5174`
 - `http://localhost:5175`
 - `http://localhost:5176`
+
+Set `CRICKETLOGIC_CORS_ORIGINS` to a comma-separated list to change it (`*` is
+ignored). Only `GET`/`POST` with the `Authorization` and `Content-Type`
+headers are allowed, and credentials (cookies) are not, since the API
+authenticates with the `Authorization` header.
 
 ---
 

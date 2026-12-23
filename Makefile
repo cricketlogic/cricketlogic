@@ -84,8 +84,8 @@ dev-backend:
 	@echo "🔧 Starting backend server..."
 	@if [ -z "$$CRICKETLOGIC_API_TOKEN" ] && [ -z "$$GOOGLE_CLIENT_ID" ]; then \
 		echo "⚠️  Warning: No authentication configured"; \
-		echo "   AI Agent features will not work without CRICKETLOGIC_API_TOKEN or GOOGLE_CLIENT_ID"; \
-		echo "   Regular data queries will work fine."; \
+		echo "   Set CRICKETLOGIC_API_TOKEN or GOOGLE_CLIENT_ID; queries, views, downloads"; \
+		echo "   and AI agent features need one."; \
 		echo ""; \
 		uv run cricketlogic serve --host $(BACKEND_HOST) --port $(API_PORT) --db-path $(DB_PATH); \
 	else \
