@@ -2,7 +2,7 @@
 name = "cricketlogic"
 version = "0.1.0"
 description = "A DuckDB-based cricket data warehouse for ingesting and analyzing Cricsheet YAML files"
-authors = [{name = "Dipankar Sarkar", email = "me@dipankar.name"}]
+authors = [{name = "Dipankar Sarkar", email = "25072+dipankar@users.noreply.github.com"}]
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
