@@ -4,38 +4,38 @@ Configure authentication for the CricketLogic API.
 
 ## Overview
 
-**Authentication is OPTIONAL** for most CricketLogic functionality. It's only required for AI-powered endpoints.
+Endpoints that run SQL, change data or call the AI agents require a token. Read-only browsing endpoints don't.
 
 | Feature | Authentication |
 |---------|----------------|
-| SQL queries (`/query`) | Not required |
-| Views management (`/views`) | Not required |
-| Table schemas (`/schema`, `/tables`) | Not required |
-| Data download (`/download/auto-update`) | Not required |
+| SQL queries (`POST /query`) | **Required** |
+| Create a view (`POST /views`) | **Required** |
+| List / show views (`GET /views`, `GET /views/{name}`) | Not required |
+| Table schemas (`/schema`, `/tables`, `/info`) | Not required |
+| Data download (`POST /download/auto-update`) | **Required** |
 | Health check (`/health`) | Not required |
 | Natural language queries (`/ask`) | **Required** |
 | NL view creation (`/views/natural-language`) | **Required** |
 
-## Quick Start (No Auth)
-
-Start the server without authentication to use all non-AI features:
+## Quick Start
 
 ```bash
-# Note: This will fail because auth is required when serving
-# For development, set a simple token:
-export CRICKETLOGIC_API_TOKEN="dev-token"
+export CRICKETLOGIC_API_TOKEN="$(openssl rand -hex 32)"
 uv run cricketlogic serve
 ```
-
-Then access endpoints without authentication:
 
 ```bash
 curl http://localhost:8000/health
 curl http://localhost:8000/tables
 curl -X POST http://localhost:8000/query \
+  -H "Authorization: Bearer $CRICKETLOGIC_API_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"sql": "SELECT * FROM matches LIMIT 5"}'
 ```
+
+SQL sent to `/query`, `/views` and the agents runs with DuckDB's
+`enable_external_access` off: it can read the warehouse but not local files,
+URLs or extensions.
 
 ## Authentication Methods
 

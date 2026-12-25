@@ -71,7 +71,7 @@ export GOOGLE_CLIENT_ID="your-google-client-id.apps.googleusercontent.com"
 ```
 
 !!! info "Authentication Scope"
-    Most API endpoints work **without authentication**. Authentication is only required for AI agent endpoints (`/ask` and `/views/natural-language`).
+    Endpoints that run SQL or change data (`POST /query`, `POST /views`, `POST /download/auto-update`) and the AI agent endpoints (`/ask`, `/views/natural-language`) require a token. Read-only browsing endpoints don't.
 
 ## Frontend Configuration
 

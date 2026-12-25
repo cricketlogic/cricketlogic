@@ -674,6 +674,15 @@ class CricketDB:
         
         return "\n".join(info)
     
+    def disable_external_access(self):
+        """Stop this connection from reading local files or URLs and loading extensions.
+
+        Use before running SQL that comes from a user or a model. The setting
+        applies to the database instance while this connection is open, and
+        DuckDB does not allow switching it back on.
+        """
+        self.conn.execute("SET enable_external_access = false")
+
     def close(self):
         """Close the database connection."""
         self.conn.close()

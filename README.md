@@ -18,7 +18,7 @@ make dev
 # 4. Open http://localhost:5173 in your browser
 ```
 
-That's it! The UI will be running with sample data. No authentication needed for exploring data.
+That's it! The UI will be running with sample data. Set `CRICKETLOGIC_API_TOKEN` (and `VITE_API_TOKEN` for the UI) to run queries and create views.
 
 ## Features
 
@@ -158,11 +158,20 @@ cricketlogic serve --host 0.0.0.0 --port 8000 --api-token "$CRICKETLOGIC_API_TOK
 
 ### Authentication
 
-**Authentication is OPTIONAL** - only required for AI Agent features.
-
-Most API endpoints (queries, views, data exploration) work **without authentication**. Authentication is only required for:
+`cricketlogic serve` needs a token or a Google client ID. Endpoints that run
+SQL, change data or call the AI agents require `Authorization: Bearer <token>`:
+- `POST /query` - Run a SQL query
+- `POST /views` - Create a custom view
+- `POST /download/auto-update` - Download and ingest recent matches
 - `/ask` - Natural language query agent
 - `/views/natural-language` - Natural language view creation
+
+Read-only browsing endpoints (`/health`, `/tables`, `/schema/{table}`,
+`/info`, `GET /views`, `GET /views/{name}`) don't need a token.
+
+SQL from `/query`, `/views` and the agents runs with DuckDB's
+`enable_external_access` switched off, so queries can read the warehouse
+tables but not local files, URLs or extensions.
 
 CricketLogic supports two authentication modes:
 
@@ -171,15 +180,22 @@ CricketLogic supports two authentication modes:
 
 You may set both options simultaneously; Google tokens are preferred when present.
 
-**Quick Start (No Auth):**
-```bash
-# Start server without authentication
-uv run cricketlogic serve
+**CORS:** browsers may call the API from the Vite dev origins
+(`http://localhost:5173`–`5176`) by default. Set `CRICKETLOGIC_CORS_ORIGINS`
+to a comma-separated list of origins to change that (`*` is ignored). The API
+uses the `Authorization` header, not cookies, so CORS credentials are off.
 
-# All endpoints work except /ask and /views/natural-language
+**Quick Start:**
+```bash
+export CRICKETLOGIC_API_TOKEN="$(openssl rand -hex 32)"
+uv run cricketlogic serve --api-token "$CRICKETLOGIC_API_TOKEN"
+
 curl http://localhost:8000/health
 curl http://localhost:8000/tables
-curl -X POST http://localhost:8000/query -d '{"sql": "SELECT * FROM matches LIMIT 5"}'
+curl -X POST http://localhost:8000/query \
+  -H "Authorization: Bearer $CRICKETLOGIC_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"sql": "SELECT * FROM matches LIMIT 5"}'
 ```
 
 ### Python API
