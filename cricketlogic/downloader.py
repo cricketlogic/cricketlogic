@@ -270,13 +270,11 @@ class CricsheetDownloader:
         Returns:
             Number of matches ingested
         """
-        # Create temp directory
-        if temp_dir is None:
-            temp_dir = tempfile.mkdtemp(prefix="cricsheet_")
-        else:
+        # Always work in a fresh directory we created, so cleanup can never
+        # delete files that were already in a caller-supplied temp_dir.
+        if temp_dir is not None:
             os.makedirs(temp_dir, exist_ok=True)
-
-        temp_path = Path(temp_dir)
+        temp_path = Path(tempfile.mkdtemp(prefix="cricsheet_", dir=temp_dir))
         zip_path = temp_path / "download.zip"
         extract_path = temp_path / "extracted"
         extract_path.mkdir(exist_ok=True)
