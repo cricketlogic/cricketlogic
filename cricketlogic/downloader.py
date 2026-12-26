@@ -15,6 +15,11 @@ from cricketlogic.core import CricketDB
 
 BASE_URL = "https://cricsheet.org/downloads"
 REGISTRY_BASE_URL = "https://cricsheet.org/register"
+ATTRIBUTION_NOTICE = (
+    "Data from Cricsheet (https://cricsheet.org/), used under the "
+    "Open Data Commons Attribution License. Attribute Cricsheet "
+    "in anything you publish from this data."
+)
 
 
 class CricsheetDownloader:
