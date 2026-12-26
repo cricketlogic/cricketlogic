@@ -331,6 +331,7 @@ class CricsheetDownloader:
                 print(f"  Total matches in database: {matches_after}")
                 print(f"  New matches added: {new_matches}")
                 print(f"  Duplicates skipped: {total_files - new_matches}")
+            print(ATTRIBUTION_NOTICE)
 
                 return new_matches
             finally:
