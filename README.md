@@ -12,13 +12,14 @@ cd cricketlogic
 # 2. Complete setup + download sample data
 make setup-fresh
 
-# 3. Start development servers
+# 3. Set a token (the backend will not start without one), then start development servers
+export CRICKETLOGIC_API_TOKEN=your-token-here
 make dev
 
 # 4. Open http://localhost:5173 in your browser
 ```
 
-That's it! The UI will be running with sample data. No authentication needed for exploring data.
+That's it! The UI will be running with sample data.
 
 ## Features
 
