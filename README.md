@@ -12,13 +12,14 @@ cd cricketlogic
 # 2. Complete setup + download sample data
 make setup-fresh
 
-# 3. Start development servers
+# 3. Generate a local token with OpenSSL or set GOOGLE_CLIENT_ID instead
+export CRICKETLOGIC_API_TOKEN="$(openssl rand -hex 32)"
 make dev
 
 # 4. Open http://localhost:5173 in your browser
 ```
 
-That's it! The UI will be running with sample data. No authentication needed for exploring data.
+That's it! The UI will be running with sample data.
 
 ## Features
 
@@ -40,6 +41,9 @@ CricketLogic includes a Makefile for easy development setup:
 # Complete fresh setup (installs everything, downloads sample data)
 make setup-fresh
 
+# Configure the backend with a local token or set GOOGLE_CLIENT_ID instead
+export CRICKETLOGIC_API_TOKEN="$(openssl rand -hex 32)"
+
 # Start development servers (backend + frontend)
 make dev
 
@@ -57,7 +61,7 @@ make install-backend      # Backend only
 make install-frontend     # Frontend only
 
 # Development
-make dev                  # Run both servers
+make dev                  # Run both servers after configuring authentication above
 make info                 # Show environment info
 
 # Data Management
@@ -158,9 +162,9 @@ cricketlogic serve --host 0.0.0.0 --port 8000 --api-token "$CRICKETLOGIC_API_TOK
 
 ### Authentication
 
-**Authentication is OPTIONAL** - only required for AI Agent features.
+**Server startup:** Set `CRICKETLOGIC_API_TOKEN` or `GOOGLE_CLIENT_ID` before running `make dev` or `make dev-backend`. The `cricketlogic serve` command also accepts the equivalent flags below.
 
-Most API endpoints (queries, views, data exploration) work **without authentication**. Authentication is only required for:
+**Client requests:** Once the server is running, you can check its health, list tables and run SQL queries without sending credentials. These two endpoints require a bearer token:
 - `/ask` - Natural language query agent
 - `/views/natural-language` - Natural language view creation
 
@@ -169,17 +173,22 @@ CricketLogic supports two authentication modes:
 1. **Static Bearer token** – provide `--api-token` (or set `CRICKETLOGIC_API_TOKEN`) when running `cricketlogic serve`, then send `Authorization: Bearer <token>` from your client. The UI can read this value via `VITE_API_TOKEN`.
 2. **Google Sign-In** – provide `--google-client-id` (or set `GOOGLE_CLIENT_ID`) with your OAuth client ID. The backend validates Google ID tokens and the UI can render a "Sign in with Google" button when `VITE_GOOGLE_CLIENT_ID` is defined. Once signed in, requests automatically attach the Google ID token.
 
-You may set both options simultaneously; Google tokens are preferred when present.
+If you configure both options, the protected endpoints require a Google ID token.
 
-**Quick Start (No Auth):**
+**Quick start with a local token:**
+
 ```bash
-# Start server without authentication
+export CRICKETLOGIC_API_TOKEN="$(openssl rand -hex 32)"
 uv run cricketlogic serve
 
-# All endpoints work except /ask and /views/natural-language
+```
+
+In a second terminal, try these requests without an `Authorization` header:
+
+```bash
 curl http://localhost:8000/health
 curl http://localhost:8000/tables
-curl -X POST http://localhost:8000/query -d '{"sql": "SELECT * FROM matches LIMIT 5"}'
+curl -X POST http://localhost:8000/query -H "Content-Type: application/json" -d '{"sql": "SELECT * FROM matches LIMIT 5"}'
 ```
 
 ### Python API

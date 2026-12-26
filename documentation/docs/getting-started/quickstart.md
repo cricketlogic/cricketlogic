@@ -20,6 +20,9 @@ cd cricketlogic
 # Complete setup (installs dependencies + downloads sample data)
 make setup-fresh
 
+# Set a token first, or set GOOGLE_CLIENT_ID for Google sign in
+export CRICKETLOGIC_API_TOKEN=your-token-here
+
 # Start both backend and frontend servers
 make dev
 ```

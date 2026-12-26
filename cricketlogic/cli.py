@@ -205,7 +205,7 @@ def main():
         api_token = args.api_token or os.environ.get("CRICKETLOGIC_API_TOKEN")
         google_client_id = args.google_client_id or os.environ.get("GOOGLE_CLIENT_ID")
         if not api_token and not google_client_id:
-            raise ValueError("Authentication required. Provide --api-token or --google-client-id (or set env vars).")
+            parser.error("Authentication required. Provide --api-token or --google-client-id (or set env vars).")
         api_app.state.api_token = api_token
         api_app.state.google_client_id = google_client_id
         
