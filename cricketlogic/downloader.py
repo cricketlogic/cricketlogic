@@ -15,6 +15,11 @@ from cricketlogic.core import CricketDB
 
 BASE_URL = "https://cricsheet.org/downloads"
 REGISTRY_BASE_URL = "https://cricsheet.org/register"
+ATTRIBUTION_NOTICE = (
+    "Data from Cricsheet (https://cricsheet.org/), used under the "
+    "Open Data Commons Attribution License. Attribute Cricsheet "
+    "in anything you publish from this data."
+)
 
 
 class CricsheetDownloader:
@@ -326,6 +331,7 @@ class CricsheetDownloader:
                 print(f"  Total matches in database: {matches_after}")
                 print(f"  New matches added: {new_matches}")
                 print(f"  Duplicates skipped: {total_files - new_matches}")
+            print(ATTRIBUTION_NOTICE)
 
                 return new_matches
             finally:

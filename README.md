@@ -418,4 +418,16 @@ These filters are automatically considered in the predefined views and should be
 
 ## License
 
-MIT
+### Code
+
+MIT. See the `LICENSE` file.
+
+### Data
+
+The match data and player register CricketLogic downloads come from [Cricsheet](https://cricsheet.org/) and are not covered by the MIT licence above. Cricsheet publishes most of its data under the [Open Data Commons Attribution License (ODC-BY 1.0)](https://opendatacommons.org/licenses/by/1.0/), and the XML match data alone under the [Creative Commons Attribution 4.0 International License](https://creativecommons.org/licenses/by/4.0/). Both allow sharing and adapting the data, including commercially, as long as you attribute it.
+
+If you publish a product, dashboard, dataset or database built on Cricsheet data, include an attribution such as:
+
+> Data from [Cricsheet](https://cricsheet.org/), used under the Open Data Commons Attribution License.
+
+For redistribution, also make the licence clear to whoever receives the data and keep any notices on the original dataset. See [Data sources and licensing](documentation/docs/user-guide/data-sources-licensing.md) for the full picture, and check [cricsheet.org/licensing](https://cricsheet.org/licensing/) for the current terms.
