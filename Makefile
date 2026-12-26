@@ -83,11 +83,11 @@ dev:
 dev-backend:
 	@echo "🔧 Starting backend server..."
 	@if [ -z "$$CRICKETLOGIC_API_TOKEN" ] && [ -z "$$GOOGLE_CLIENT_ID" ]; then \
-		echo "⚠️  Warning: No authentication configured"; \
-		echo "   AI Agent features will not work without CRICKETLOGIC_API_TOKEN or GOOGLE_CLIENT_ID"; \
-		echo "   Regular data queries will work fine."; \
-		echo ""; \
-		uv run cricketlogic serve --host $(BACKEND_HOST) --port $(API_PORT) --db-path $(DB_PATH); \
+		echo "Error: No authentication configured. The backend needs a token to start."; \
+		echo "  Set one, then run make dev again:"; \
+		echo "    export CRICKETLOGIC_API_TOKEN=your-token-here"; \
+		echo "  or set GOOGLE_CLIENT_ID for Google sign in."; \
+		exit 1; \
 	else \
 		uv run cricketlogic serve --host $(BACKEND_HOST) --port $(API_PORT) --db-path $(DB_PATH) \
 			$${CRICKETLOGIC_API_TOKEN:+--api-token "$$CRICKETLOGIC_API_TOKEN"} \
