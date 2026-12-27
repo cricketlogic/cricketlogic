@@ -206,6 +206,7 @@ class CricsheetDownloader:
                     "SELECT COUNT(*) FROM players"
                 ).fetchone()[0]
 
+                print(ATTRIBUTION_NOTICE)
                 return {
                     "registry_players": registry_count,
                     "name_variations": names_count,
@@ -331,7 +332,7 @@ class CricsheetDownloader:
                 print(f"  Total matches in database: {matches_after}")
                 print(f"  New matches added: {new_matches}")
                 print(f"  Duplicates skipped: {total_files - new_matches}")
-            print(ATTRIBUTION_NOTICE)
+                print(ATTRIBUTION_NOTICE)
 
                 return new_matches
             finally:

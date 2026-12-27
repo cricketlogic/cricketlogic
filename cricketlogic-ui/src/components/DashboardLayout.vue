@@ -108,6 +108,10 @@
         <div class="animate-in">
           <slot />
         </div>
+        <footer class="mt-6 text-sm" :style="{ color: isDark ? '#cbd5e1' : '#475569' }">
+          Data from <a class="underline" href="https://cricsheet.org/">Cricsheet</a>, used under the
+          <a class="underline" href="https://opendatacommons.org/licenses/by/1.0/">Open Data Commons Attribution License</a>.
+        </footer>
       </div>
     </main>
   </div>
