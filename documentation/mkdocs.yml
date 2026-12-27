@@ -65,6 +65,7 @@ nav:
       - Configuration: getting-started/configuration.md
   - User Guide:
       - Downloading Data: user-guide/downloading-data.md
+      - Data Sources and Licensing: user-guide/data-sources-licensing.md
       - Querying Data: user-guide/querying-data.md
       - Working with Views: user-guide/views.md
       - Natural Language Queries: user-guide/natural-language.md
