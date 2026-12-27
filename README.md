@@ -416,6 +416,10 @@ For nearly all aggregate queries, you should consider filtering by these importa
 
 These filters are automatically considered in the predefined views and should be used in custom queries for meaningful results.
 
+## Security
+
+See [SECURITY.md](SECURITY.md) for supported versions and private reporting instructions.
+
 ## License
 
 MIT
