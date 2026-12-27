@@ -419,3 +419,5 @@ These filters are automatically considered in the predefined views and should be
 ## License
 
 MIT
+
+For a first look, use the sample data from the quick start before importing a full Cricsheet archive. This keeps setup quick while you check the analytical views, and makes it easier to tell a data problem apart from a query problem when something looks wrong.
