@@ -6,7 +6,7 @@ Detailed installation instructions for CricketLogic.
 
 | Requirement | Minimum | Recommended |
 |-------------|---------|-------------|
-| Python | 3.11 | 3.12+ |
+| Python | 3.11 | 3.12 |
 | RAM | 4 GB | 8 GB+ |
 | Disk Space | 500 MB | 2 GB+ |
 | Node.js | 18.x | 20.x+ |
@@ -22,7 +22,7 @@ Detailed installation instructions for CricketLogic.
 curl -LsSf https://astral.sh/uv/install.sh | sh
 
 # Clone the repository
-git clone https://github.com/yourusername/cricketlogic.git
+git clone https://github.com/cricketlogic/cricketlogic.git
 cd cricketlogic
 
 # Install dependencies
@@ -35,7 +35,7 @@ If you prefer pip:
 
 ```bash
 # Clone the repository
-git clone https://github.com/yourusername/cricketlogic.git
+git clone https://github.com/cricketlogic/cricketlogic.git
 cd cricketlogic
 
 # Create virtual environment
@@ -127,6 +127,30 @@ cd cricketlogic-ui
 rm -rf node_modules package-lock.json
 npm install
 ```
+
+**Dependency installation fails**
+
+Check that your Python version is 3.11 or 3.12 with `uv run python --version`, delete the `.venv` folder and run `uv sync --python 3.12` again, and note the first package that fails if it still does not work.
+
+**The build cannot find the source data**
+
+Run `make data-sample` to download the recent sample data, or `uv run cricketlogic download all` (or `make data-full`) for the full data set. Run the command from the repository root. If you are loading local YAML files instead, use `uv run cricketlogic ingest <directory>`.
+
+**A query returns no rows**
+
+Check that team, player and competition names match the data, remove filters one at a time, and confirm the database build finished without errors.
+
+**DuckDB reports a locked or missing database**
+
+Close other processes using the database and check `DB_PATH`. It defaults to `cricket.duckdb` in the repository root, so check that file exists and is writable, and rebuild the database if the file is corrupt.
+
+**AI questions fail but data queries work**
+
+`make dev` still starts without `CRICKETLOGIC_API_TOKEN` or `GOOGLE_CLIENT_ID`, and prints a warning, but the AI agent features stay off. Set `CRICKETLOGIC_API_TOKEN` or `GOOGLE_CLIENT_ID` and restart `make dev`.
+
+**Still stuck**
+
+Open an issue with your operating system, Python version, the command you ran, a small example and the full error message. Run `make info` and `uv run cricketlogic info` and include their output, removing any credentials first.
 
 ## Next Steps
 
