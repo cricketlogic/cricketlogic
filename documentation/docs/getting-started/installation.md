@@ -22,7 +22,7 @@ Detailed installation instructions for CricketLogic.
 curl -LsSf https://astral.sh/uv/install.sh | sh
 
 # Clone the repository
-git clone https://github.com/yourusername/cricketlogic.git
+git clone https://github.com/cricketlogic/cricketlogic.git
 cd cricketlogic
 
 # Install dependencies
@@ -35,12 +35,12 @@ If you prefer pip:
 
 ```bash
 # Clone the repository
-git clone https://github.com/yourusername/cricketlogic.git
+git clone https://github.com/cricketlogic/cricketlogic.git
 cd cricketlogic
 
 # Create virtual environment
 python -m venv .venv
-source .venv/bin/activate  # On Windows: .venv\Scripts\activate
+source .venv/bin/activate  # On Windows: .venv/Scripts/activate
 
 # Install dependencies
 pip install -e .
