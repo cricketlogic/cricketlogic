@@ -8,7 +8,7 @@ Security fixes are applied to the latest release of cricketlogic and to the `mai
 
 Please do not report security vulnerabilities through public GitHub issues.
 
-Instead, report them privately to the maintainers at [@cricketlogic](https://github.com/cricketlogic). If GitHub private vulnerability reporting is enabled for this repository, use the "Report a vulnerability" option under the Security tab, as that keeps the report private until a fix is ready.
+Instead, use GitHub private vulnerability reporting: open the Security tab and choose "Report a vulnerability". That is the only reporting route for this repository, and it keeps the report private until a fix is ready.
 
 A useful report includes:
 
@@ -21,7 +21,7 @@ Please remove real credentials, tokens, and other secrets from anything you shar
 
 ## What to expect
 
-The maintainers will acknowledge your report, investigate, and work on a fix. Please allow a reasonable opportunity to release a fix before disclosing the issue publicly. Reporters who act in good faith will be credited unless they prefer to remain anonymous.
+The maintainers will acknowledge your report within 7 days, investigate, and work on a fix. Please allow a reasonable opportunity to release a fix before disclosing the issue publicly. Reporters who act in good faith will be credited unless they prefer to remain anonymous.
 
 ## Scope
 
