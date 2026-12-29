@@ -128,6 +128,22 @@ rm -rf node_modules package-lock.json
 npm install
 ```
 
+**The build cannot find the source data**
+
+ Confirm the Cricsheet archive has been downloaded and extracted, run the command from the repository root, and check that any paths you pass point at the extracted YAML files.
+
+**A query returns no rows**
+
+Check that team, player and competition names match the data, remove filters one at a time, and confirm the database build finished without errors. 
+
+**DuckDB reports a locked or missing database**
+
+ Close other processes using the database, check the database path and file permissions, and rebuild the database if the file is corrupt. 
+
+**Still stuck**
+
+ Open an issue with your operating system, Python version, the command you ran, a small example and the full error message. Run `make info` and `uv run cricketlogic info` and include their output, removing any credentials first. 
+
 ## Next Steps
 
 - [Configure AI agents](configuration.md) for natural language queries
