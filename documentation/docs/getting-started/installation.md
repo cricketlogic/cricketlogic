@@ -130,11 +130,11 @@ npm install
 
 **Dependency installation fails**
 
-Check your Python version with `python --version`, delete the `.venv` folder and run `uv sync` again, and note the first package that fails if it still does not work.
+Check your Python version with `uv run python --version`, delete the `.venv` folder and run `uv sync` again, and note the first package that fails if it still does not work.
 
 **The build cannot find the source data**
 
- Run `make data-sample` to download the recent sample data, or `uv run cricketlogic download` for the full data set. Run the command from the repository root, and check that any paths you pass point at the downloaded YAML files.
+ Run `uv run cricketlogic download` to download the data set. Run the command from the repository root, and check that any paths you pass point at the downloaded YAML files.
 
 **A query returns no rows**
 
@@ -142,15 +142,15 @@ Check that team, player and competition names match the data, remove filters one
 
 **DuckDB reports a locked or missing database**
 
- Close other processes using the database and check `DB_PATH`. It defaults to `cricket.duckdb` in the repository root, so check that file exists and is writable, and rebuild the database if the file is corrupt. 
+ Close other processes using the database and check `CRICKETLOGIC_DB_PATH`. It defaults to `cricket.duckdb` in the repository root, so check that file exists and is writable, and rebuild the database if the file is corrupt. 
 
 **The development server will not start**
 
-`make dev` needs `CRICKETLOGIC_API_TOKEN` or `GOOGLE_CLIENT_ID` set. Set one of them in your environment and try again.
+`make dev` can start without `CRICKETLOGIC_API_TOKEN` or `GOOGLE_CLIENT_ID` set, so check the error output for the actual cause, fix that, and try again.
 
 **Still stuck**
 
- Open an issue with your operating system, Python version, the command you ran, a small example and the full error message. Run `make info` and `uv run cricketlogic info` and include their output, removing any credentials first. 
+ Follow the support guidance for this project and include your operating system, Python version, the command you ran, a small example and the full error message. Run `make info` and `uv run cricketlogic info` and include their output, removing any credentials first. 
 
 ## Next Steps
 
