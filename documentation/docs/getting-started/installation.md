@@ -40,7 +40,7 @@ cd cricketlogic
 
 # Create virtual environment
 python -m venv .venv
-source .venv/bin/activate  # On Windows: .venv/Scripts/activate
+source .venv/bin/activate  # On Windows: .venv\Scripts\activate
 
 # Install dependencies
 pip install -e .
@@ -144,9 +144,9 @@ Check that team, player and competition names match the data, remove filters one
 
 Close other processes using the database and check `DB_PATH`. It defaults to `cricket.duckdb` in the repository root, so check that file exists and is writable, and rebuild the database if the file is corrupt.
 
-**The development server will not start**
+**AI questions fail but data queries work**
 
-`make dev` needs `CRICKETLOGIC_API_TOKEN` or `GOOGLE_CLIENT_ID` set. Set one of them in your environment and try again.
+`make dev` still starts without `CRICKETLOGIC_API_TOKEN` or `GOOGLE_CLIENT_ID`, and prints a warning, but the AI agent features stay off. Set `CRICKETLOGIC_API_TOKEN` or `GOOGLE_CLIENT_ID` and restart `make dev`.
 
 **Still stuck**
 
