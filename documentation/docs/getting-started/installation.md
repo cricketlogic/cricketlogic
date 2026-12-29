@@ -128,6 +128,10 @@ rm -rf node_modules package-lock.json
 npm install
 ```
 
+**Dependency installation fails**
+
+Check your Python version with `python --version`, delete the `.venv` folder and run `uv sync` again, and note the first package that fails if it still does not work.
+
 **The build cannot find the source data**
 
  Confirm the Cricsheet archive has been downloaded and extracted, run the command from the repository root, and check that any paths you pass point at the extracted YAML files.
