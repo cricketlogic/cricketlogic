@@ -134,7 +134,7 @@ Check your Python version with `python --version`, delete the `.venv` folder and
 
 **The build cannot find the source data**
 
- Confirm the Cricsheet archive has been downloaded and extracted, run the command from the repository root, and check that any paths you pass point at the extracted YAML files.
+ Run `make data-sample` to download the recent sample data, or `uv run cricketlogic download` for the full data set. Run the command from the repository root, and check that any paths you pass point at the downloaded YAML files.
 
 **A query returns no rows**
 
@@ -142,7 +142,11 @@ Check that team, player and competition names match the data, remove filters one
 
 **DuckDB reports a locked or missing database**
 
- Close other processes using the database, check the database path and file permissions, and rebuild the database if the file is corrupt. 
+ Close other processes using the database and check `DB_PATH`. It defaults to `cricket.duckdb` in the repository root, so check that file exists and is writable, and rebuild the database if the file is corrupt. 
+
+**The development server will not start**
+
+`make dev` needs `CRICKETLOGIC_API_TOKEN` or `GOOGLE_CLIENT_ID` set. Set one of them in your environment and try again.
 
 **Still stuck**
 
