@@ -4,7 +4,7 @@ Thanks for using cricketlogic. This guide explains where to get help with turnin
 
 ## Before opening an issue
 
-- Read the [README](README.md) and the documentation pages under `documentation/docs/`, starting with [installation](documentation/docs/getting-started/installation.md) and [quick start](documentation/docs/getting-started/quick-start.md).
+- Read the [README](README.md) and the documentation pages under `documentation/docs/`, starting with [installation](documentation/docs/getting-started/installation.md) and [quick start](documentation/docs/getting-started/quickstart.md).
 - Check the examples for a workflow close to yours.
 - Search the existing issues for the same error, match, or query result.
 - Confirm whether the problem is in data loading, an analytical view, the query agents, or the user interface.
